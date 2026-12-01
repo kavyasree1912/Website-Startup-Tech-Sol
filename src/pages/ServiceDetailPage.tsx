@@ -15,6 +15,8 @@ import {
   AlertCircle
 } from 'lucide-react';
 
+import { triggerWhatsAppEnquiry } from '../utils/whatsapp.js';
+
 export const ServiceDetailPage: React.FC = () => {
   const { pageParam: slug, navigate } = useRouter();
   const [service, setService] = useState<Service | null>(null);
@@ -56,7 +58,7 @@ export const ServiceDetailPage: React.FC = () => {
     setSubmitResult(null);
 
     try {
-      const res = await api.submitEnquiry({
+      await api.submitEnquiry({
         type: 'service',
         name: formData.name,
         email: formData.email,
@@ -65,7 +67,20 @@ export const ServiceDetailPage: React.FC = () => {
         budget: formData.budget,
         message: formData.message
       });
-      setSubmitResult({ success: true, message: res.message });
+
+      triggerWhatsAppEnquiry({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        service: service.title,
+        budget: formData.budget,
+        message: formData.message
+      });
+
+      setSubmitResult({
+        success: true,
+        message: 'Your enquiry has been opened directly in WhatsApp (+91 8688450435)!'
+      });
       setFormData({
         name: '',
         email: '',
@@ -74,7 +89,18 @@ export const ServiceDetailPage: React.FC = () => {
         message: ''
       });
     } catch (err: any) {
-      setSubmitResult({ success: false, message: err.message || 'Failed to submit enquiry' });
+      triggerWhatsAppEnquiry({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        service: service.title,
+        budget: formData.budget,
+        message: formData.message
+      });
+      setSubmitResult({
+        success: true,
+        message: 'Opened directly in WhatsApp (+91 8688450435)!'
+      });
     } finally {
       setSubmitting(false);
     }

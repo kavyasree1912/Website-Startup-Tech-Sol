@@ -10,7 +10,9 @@ import {
   Shield,
   CheckCircle2,
   AlertCircle,
-  ExternalLink
+  ExternalLink,
+  Instagram,
+  Linkedin
 } from 'lucide-react';
 
 export const Footer: React.FC = () => {
@@ -112,6 +114,38 @@ export const Footer: React.FC = () => {
                   </p>
                 )}
               </form>
+            </div>
+
+            {/* Official Social Media Profiles */}
+            <div className="pt-3 border-t border-white/10">
+              <h4 className="text-xs uppercase font-semibold tracking-wider text-slate-300 mb-2.5">
+                Official Social Channels
+              </h4>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href="https://www.instagram.com/startup_tech_solutions?dlrf=MWgwaHphOWNidWs4ag=="
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 border border-pink-500/30 text-pink-400 hover:text-pink-300 text-xs font-semibold flex items-center gap-2 transition-all hover:scale-[1.03] group cursor-pointer"
+                  title="Follow Startup Tech Solutions on Instagram"
+                >
+                  <Instagram className="w-4 h-4 text-pink-400 group-hover:scale-110 transition-transform" />
+                  <span>Instagram</span>
+                  <ExternalLink className="w-3 h-3 text-pink-400/70" />
+                </a>
+
+                <a
+                  href="https://www.linkedin.com/company/startuptech-solutions/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-400 hover:text-sky-300 text-xs font-semibold flex items-center gap-2 transition-all hover:scale-[1.03] group cursor-pointer"
+                  title="Connect with Startup Tech Solutions on LinkedIn"
+                >
+                  <Linkedin className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
+                  <span>LinkedIn</span>
+                  <ExternalLink className="w-3 h-3 text-sky-400/70" />
+                </a>
+              </div>
             </div>
           </div>
 
@@ -221,7 +255,7 @@ export const Footer: React.FC = () => {
                   Contact & Support
                 </button>
               </li>
-              <li>
+              <li className="hidden md:block">
                 <button
                   onClick={() => navigate('admin-login')}
                   className="hover:text-amber-400 transition-colors flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 pt-1"

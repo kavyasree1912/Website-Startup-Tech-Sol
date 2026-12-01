@@ -7,8 +7,22 @@ import {
   JobApplication,
   Enquiry,
   User,
-  DashboardStats
+  DashboardStats,
+  Review
 } from '../types.js';
+import {
+  STATIC_BLOG_POSTS,
+  STATIC_COMPANY_INFO,
+  STATIC_GOOGLE_REVIEW_URL,
+  STATIC_JOBS,
+  STATIC_PROJECTS,
+  STATIC_REVIEWS,
+  STATIC_SERVICES
+} from '../data/staticCatalog.js';
+
+const API_BASE = ((import.meta as any).env?.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+const apiUrl = (path: string) => `${API_BASE}${path}`;
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('sts_admin_token');
@@ -18,66 +32,122 @@ const getAuthHeaders = () => {
   };
 };
 
+async function fetchJsonStrict<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(apiUrl(path), init);
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(`Unexpected non-JSON response (${res.status})`);
+  }
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
 export const api = {
   // Public
   async getCompanyInfo(): Promise<CompanyInfo> {
-    const res = await fetch('/api/company/info');
-    if (!res.ok) throw new Error('Failed to fetch company details');
-    return res.json();
+    try {
+      return await fetchJsonStrict<CompanyInfo>('/api/company/info');
+    } catch {
+      return STATIC_COMPANY_INFO;
+    }
   },
 
   async getServices(): Promise<Service[]> {
-    const res = await fetch('/api/services');
-    if (!res.ok) throw new Error('Failed to fetch services');
-    return res.json();
+    try {
+      return await fetchJsonStrict<Service[]>('/api/services');
+    } catch {
+      return STATIC_SERVICES;
+    }
   },
 
   async getServiceBySlug(slug: string): Promise<Service> {
-    const res = await fetch(`/api/services/${slug}`);
-    if (!res.ok) throw new Error('Service not found');
-    return res.json();
+    try {
+      return await fetchJsonStrict<Service>(`/api/services/${slug}`);
+    } catch (err) {
+      const match = STATIC_SERVICES.find((s) => s.slug === slug);
+      if (match) return match;
+      throw err;
+    }
   },
 
   async getProjects(params?: { category?: string; search?: string }): Promise<Project[]> {
     const query = new URLSearchParams();
     if (params?.category) query.append('category', params.category);
     if (params?.search) query.append('search', params.search);
-    const res = await fetch(`/api/projects?${query.toString()}`);
-    if (!res.ok) throw new Error('Failed to fetch projects');
-    return res.json();
+    try {
+      return await fetchJsonStrict<Project[]>(`/api/projects?${query.toString()}`);
+    } catch {
+      return STATIC_PROJECTS.filter((project) => {
+        const catOk = !params?.category || params.category === 'All' || project.category === params.category;
+        const searchTerm = params?.search?.trim().toLowerCase();
+        const searchOk =
+          !searchTerm ||
+          project.title.toLowerCase().includes(searchTerm) ||
+          project.summary.toLowerCase().includes(searchTerm) ||
+          project.category.toLowerCase().includes(searchTerm);
+        return catOk && searchOk;
+      });
+    }
   },
 
   async getProjectBySlug(slug: string): Promise<Project> {
-    const res = await fetch(`/api/projects/${slug}`);
-    if (!res.ok) throw new Error('Project not found');
-    return res.json();
+    try {
+      return await fetchJsonStrict<Project>(`/api/projects/${slug}`);
+    } catch (err) {
+      const match = STATIC_PROJECTS.find((p) => p.slug === slug);
+      if (match) return match;
+      throw err;
+    }
   },
 
   async getBlogPosts(params?: { category?: string; search?: string }): Promise<BlogPost[]> {
     const query = new URLSearchParams();
     if (params?.category) query.append('category', params.category);
     if (params?.search) query.append('search', params.search);
-    const res = await fetch(`/api/blog?${query.toString()}`);
-    if (!res.ok) throw new Error('Failed to fetch blog posts');
-    return res.json();
+    try {
+      return await fetchJsonStrict<BlogPost[]>(`/api/blog?${query.toString()}`);
+    } catch {
+      return STATIC_BLOG_POSTS.filter((post) => {
+        const catOk = !params?.category || params.category === 'All' || post.category === params.category;
+        const searchTerm = params?.search?.trim().toLowerCase();
+        const searchOk =
+          !searchTerm ||
+          post.title.toLowerCase().includes(searchTerm) ||
+          post.excerpt.toLowerCase().includes(searchTerm);
+        return catOk && searchOk;
+      });
+    }
   },
 
   async getBlogPostBySlug(slug: string): Promise<BlogPost> {
-    const res = await fetch(`/api/blog/${slug}`);
-    if (!res.ok) throw new Error('Blog post not found');
-    return res.json();
+    try {
+      return await fetchJsonStrict<BlogPost>(`/api/blog/${slug}`);
+    } catch (err) {
+      const match = STATIC_BLOG_POSTS.find((b) => b.slug === slug);
+      if (match) return match;
+      throw err;
+    }
   },
 
   async getCareers(): Promise<Job[]> {
-    const res = await fetch('/api/careers');
-    if (!res.ok) throw new Error('Failed to fetch job openings');
-    return res.json();
+    try {
+      return await fetchJsonStrict<Job[]>('/api/careers');
+    } catch {
+      return STATIC_JOBS;
+    }
   },
 
   async getCareerBySlug(slug: string): Promise<Job> {
-    const res = await fetch(`/api/careers/${slug}`);
-    if (!res.ok) throw new Error('Job opening not found');
-    return res.json();
+    try {
+      return await fetchJsonStrict<Job>(`/api/careers/${slug}`);
+    } catch (err) {
+      const match = STATIC_JOBS.find((j) => j.slug === slug);
+      if (match) return match;
+      throw err;
+    }
   },
 
   async applyForJob(slug: string, application: {
@@ -87,15 +157,18 @@ export const api = {
     linkedin?: string;
     portfolio?: string;
     resume_note?: string;
-  }): Promise<{ success: boolean; message: string }> {
-    const res = await fetch(`/api/careers/${slug}/apply`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(application)
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to submit application');
-    return data;
+    resume_file_name?: string;
+    resume_file_data?: string;
+    resume_file_size?: string;
+  }): Promise<{ success: boolean; message: string; company_email?: string }> {
+    return fetchJsonStrict<{ success: boolean; message: string; company_email?: string }>(
+      `/api/careers/${slug}/apply`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(application)
+      }
+    );
   },
 
   async submitEnquiry(enquiry: {
@@ -109,181 +182,200 @@ export const api = {
     message: string;
     honeypot?: string;
   }): Promise<{ success: boolean; message: string }> {
-    const res = await fetch('/api/enquiries', {
+    return fetchJsonStrict<{ success: boolean; message: string }>('/api/enquiries', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(enquiry)
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to submit enquiry');
-    return data;
   },
 
   async subscribeNewsletter(email: string): Promise<{ success: boolean; message: string }> {
-    const res = await fetch('/api/newsletter', {
+    return fetchJsonStrict<{ success: boolean; message: string }>('/api/newsletter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to subscribe');
-    return data;
+  },
+
+  async getReviews(): Promise<Review[]> {
+    try {
+      return await fetchJsonStrict<Review[]>('/api/reviews');
+    } catch {
+      return STATIC_REVIEWS;
+    }
+  },
+
+  async submitReview(review: {
+    name: string;
+    role?: string;
+    content: string;
+    rating?: number;
+  }): Promise<{ success: boolean; message: string; review: Review }> {
+    return fetchJsonStrict<{ success: boolean; message: string; review: Review }>('/api/reviews', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(review)
+    });
+  },
+
+  async getReviewUrl(): Promise<{ url: string }> {
+    try {
+      return await fetchJsonStrict<{ url: string }>('/api/settings/review-url');
+    } catch {
+      return { url: STATIC_GOOGLE_REVIEW_URL };
+    }
+  },
+
+  async updateReviewUrl(url: string): Promise<{ success: boolean; message: string; url: string }> {
+    const headers = getAuthHeaders();
+    const endpoint = headers.Authorization ? '/api/admin/settings/review-url' : '/api/settings/review-url';
+    return fetchJsonStrict<{ success: boolean; message: string; url: string }>(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ url })
+    });
+  },
+
+  async getAdminReviews(): Promise<any[]> {
+    return fetchJsonStrict<any[]>('/api/admin/reviews', {
+      headers: getAuthHeaders()
+    });
+  },
+
+  async deleteAdminReview(id: number): Promise<{ success: boolean; message: string }> {
+    return fetchJsonStrict<{ success: boolean; message: string }>(`/api/admin/reviews/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+  },
+
+  async toggleAdminReview(id: number): Promise<{ success: boolean; is_approved: number }> {
+    return fetchJsonStrict<{ success: boolean; is_approved: number }>(`/api/admin/reviews/${id}/toggle`, {
+      method: 'PATCH',
+      headers: getAuthHeaders()
+    });
   },
 
   // Auth
   async login(credentials: { email: string; password: string }): Promise<{ token: string; user: User }> {
-    const res = await fetch('/api/auth/login', {
+    return fetchJsonStrict<{ token: string; user: User }>('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials)
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Login failed');
-    return data;
   },
 
   async getMe(): Promise<{ user: User }> {
-    const res = await fetch('/api/admin/me', {
+    return fetchJsonStrict<{ user: User }>('/api/admin/me', {
       headers: getAuthHeaders()
     });
-    if (!res.ok) throw new Error('Unauthorized');
-    return res.json();
   },
 
   // Protected Admin
   async getDashboardStats(): Promise<DashboardStats> {
-    const res = await fetch('/api/admin/stats', { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch stats');
-    return res.json();
+    return fetchJsonStrict<DashboardStats>('/api/admin/stats', { headers: getAuthHeaders() });
   },
 
   async getAdminEnquiries(): Promise<Enquiry[]> {
-    const res = await fetch('/api/admin/enquiries', { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch enquiries');
-    return res.json();
+    return fetchJsonStrict<Enquiry[]>('/api/admin/enquiries', { headers: getAuthHeaders() });
   },
 
   async updateEnquiryStatus(id: number, status: string, notes?: string): Promise<{ success: boolean }> {
-    const res = await fetch(`/api/admin/enquiries/${id}/status`, {
+    return fetchJsonStrict<{ success: boolean }>(`/api/admin/enquiries/${id}/status`, {
       method: 'PATCH',
       headers: getAuthHeaders(),
       body: JSON.stringify({ status, notes })
     });
-    if (!res.ok) throw new Error('Failed to update enquiry');
-    return res.json();
   },
 
   async deleteEnquiry(id: number): Promise<{ success: boolean }> {
-    const res = await fetch(`/api/admin/enquiries/${id}`, {
+    return fetchJsonStrict<{ success: boolean }>(`/api/admin/enquiries/${id}`, {
       method: 'DELETE',
       headers: getAuthHeaders()
     });
-    if (!res.ok) throw new Error('Failed to delete enquiry');
-    return res.json();
   },
 
   async saveService(serviceData: Partial<Service>, id?: number): Promise<{ success: boolean; id?: number }> {
     const url = id ? `/api/admin/services/${id}` : '/api/admin/services';
     const method = id ? 'PUT' : 'POST';
-    const res = await fetch(url, {
+    return fetchJsonStrict<{ success: boolean; id?: number }>(url, {
       method,
       headers: getAuthHeaders(),
       body: JSON.stringify(serviceData)
     });
-    if (!res.ok) throw new Error('Failed to save service');
-    return res.json();
   },
 
   async deleteService(id: number): Promise<{ success: boolean }> {
-    const res = await fetch(`/api/admin/services/${id}`, {
+    return fetchJsonStrict<{ success: boolean }>(`/api/admin/services/${id}`, {
       method: 'DELETE',
       headers: getAuthHeaders()
     });
-    if (!res.ok) throw new Error('Failed to delete service');
-    return res.json();
   },
 
   async saveProject(projectData: Partial<Project>, id?: number): Promise<{ success: boolean; id?: number }> {
     const url = id ? `/api/admin/projects/${id}` : '/api/admin/projects';
     const method = id ? 'PUT' : 'POST';
-    const res = await fetch(url, {
+    return fetchJsonStrict<{ success: boolean; id?: number }>(url, {
       method,
       headers: getAuthHeaders(),
       body: JSON.stringify(projectData)
     });
-    if (!res.ok) throw new Error('Failed to save project');
-    return res.json();
   },
 
   async deleteProject(id: number): Promise<{ success: boolean }> {
-    const res = await fetch(`/api/admin/projects/${id}`, {
+    return fetchJsonStrict<{ success: boolean }>(`/api/admin/projects/${id}`, {
       method: 'DELETE',
       headers: getAuthHeaders()
     });
-    if (!res.ok) throw new Error('Failed to delete project');
-    return res.json();
   },
 
   async saveBlogPost(blogData: Partial<BlogPost>, id?: number): Promise<{ success: boolean; id?: number }> {
     const url = id ? `/api/admin/blog/${id}` : '/api/admin/blog';
     const method = id ? 'PUT' : 'POST';
-    const res = await fetch(url, {
+    return fetchJsonStrict<{ success: boolean; id?: number }>(url, {
       method,
       headers: getAuthHeaders(),
       body: JSON.stringify(blogData)
     });
-    if (!res.ok) throw new Error('Failed to save blog post');
-    return res.json();
   },
 
   async deleteBlogPost(id: number): Promise<{ success: boolean }> {
-    const res = await fetch(`/api/admin/blog/${id}`, {
+    return fetchJsonStrict<{ success: boolean }>(`/api/admin/blog/${id}`, {
       method: 'DELETE',
       headers: getAuthHeaders()
     });
-    if (!res.ok) throw new Error('Failed to delete blog post');
-    return res.json();
   },
 
   async getAdminApplications(): Promise<JobApplication[]> {
-    const res = await fetch('/api/admin/applications', { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch job applications');
-    return res.json();
+    return fetchJsonStrict<JobApplication[]>('/api/admin/applications', { headers: getAuthHeaders() });
   },
 
   async updateApplicationStatus(id: number, status: string): Promise<{ success: boolean }> {
-    const res = await fetch(`/api/admin/applications/${id}/status`, {
+    return fetchJsonStrict<{ success: boolean }>(`/api/admin/applications/${id}/status`, {
       method: 'PATCH',
       headers: getAuthHeaders(),
       body: JSON.stringify({ status })
     });
-    if (!res.ok) throw new Error('Failed to update status');
-    return res.json();
   },
 
   async getAdminNewsletter(): Promise<Array<{ id: number; email: string; subscribed_at: string }>> {
-    const res = await fetch('/api/admin/newsletter', { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch subscribers');
-    return res.json();
+    return fetchJsonStrict<Array<{ id: number; email: string; subscribed_at: string }>>('/api/admin/newsletter', {
+      headers: getAuthHeaders()
+    });
   },
 
   async deleteNewsletterSubscriber(id: number): Promise<{ success: boolean }> {
-    const res = await fetch(`/api/admin/newsletter/${id}`, {
+    return fetchJsonStrict<{ success: boolean }>(`/api/admin/newsletter/${id}`, {
       method: 'DELETE',
       headers: getAuthHeaders()
     });
-    if (!res.ok) throw new Error('Failed to delete subscriber');
-    return res.json();
   },
 
   async changePassword(currentPassword: string, newPassword: string): Promise<{ success: boolean; message: string }> {
-    const res = await fetch('/api/admin/change-password', {
+    return fetchJsonStrict<{ success: boolean; message: string }>('/api/admin/change-password', {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify({ currentPassword, newPassword })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to change password');
-    return data;
   }
 };

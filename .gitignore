@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+*.zip
+data/*.sqlite-wal
+data/*.sqlite-shm
+.vercel/
+.netlify/

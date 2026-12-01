@@ -32,7 +32,10 @@ import {
   X,
   Save,
   KeyRound,
-  FileText
+  FileText,
+  Star,
+  Copy,
+  RotateCcw
 } from 'lucide-react';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -40,7 +43,7 @@ export const AdminDashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
 
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'enquiries' | 'services' | 'projects' | 'blog' | 'applications' | 'subscribers' | 'settings'
+    'overview' | 'enquiries' | 'services' | 'projects' | 'blog' | 'applications' | 'subscribers' | 'reviews' | 'settings'
   >('overview');
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -52,6 +55,13 @@ export const AdminDashboardPage: React.FC = () => {
   const [subscribers, setSubscribers] = useState<Array<{ id: number; email: string; subscribed_at: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ text: string; isError: boolean } | null>(null);
+
+  // Reviews & Google Review URL State
+  const [adminReviews, setAdminReviews] = useState<any[]>([]);
+  const [reviewUrl, setReviewUrl] = useState('https://search.google.com/local/writereview?placeid=ChIJ_StartupTechSolutions_Proddatur');
+  const [reviewUrlInput, setReviewUrlInput] = useState('https://search.google.com/local/writereview?placeid=ChIJ_StartupTechSolutions_Proddatur');
+  const [savingReviewUrl, setSavingReviewUrl] = useState(false);
+  const [copiedReviewUrl, setCopiedReviewUrl] = useState(false);
 
   // Modal editor states
   const [editingService, setEditingService] = useState<Partial<Service> | null>(null);
@@ -80,7 +90,9 @@ export const AdminDashboardPage: React.FC = () => {
         projData,
         blogData,
         appData,
-        subData
+        subData,
+        reviewsData,
+        urlData
       ] = await Promise.all([
         api.getDashboardStats(),
         api.getAdminEnquiries(),
@@ -88,7 +100,9 @@ export const AdminDashboardPage: React.FC = () => {
         api.getProjects(),
         api.getBlogPosts(),
         api.getAdminApplications(),
-        api.getAdminNewsletter()
+        api.getAdminNewsletter(),
+        api.getAdminReviews().catch(() => []),
+        api.getReviewUrl().catch(() => ({ url: 'https://search.google.com/local/writereview?placeid=ChIJ_StartupTechSolutions_Proddatur' }))
       ]);
 
       setStats(statsData);
@@ -98,6 +112,11 @@ export const AdminDashboardPage: React.FC = () => {
       setBlogPosts(blogData);
       setApplications(appData);
       setSubscribers(subData);
+      setAdminReviews(reviewsData || []);
+      if (urlData?.url) {
+        setReviewUrl(urlData.url);
+        setReviewUrlInput(urlData.url);
+      }
     } catch (err: any) {
       setFeedback({ text: err.message || 'Failed to load dashboard data', isError: true });
     } finally {
@@ -238,6 +257,43 @@ export const AdminDashboardPage: React.FC = () => {
       showNotification(res.message);
       setCurrentPassword('');
       setNewPassword('');
+    } catch (err: any) {
+      showNotification(err.message, true);
+    }
+  };
+
+  // Review URL & Moderation Handlers
+  const handleSaveReviewUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewUrlInput.trim()) return;
+    setSavingReviewUrl(true);
+    try {
+      const res = await api.updateReviewUrl(reviewUrlInput.trim());
+      setReviewUrl(res.url);
+      showNotification('Google Review URL updated and saved successfully.');
+    } catch (err: any) {
+      showNotification(err.message, true);
+    } finally {
+      setSavingReviewUrl(false);
+    }
+  };
+
+  const handleToggleReviewStatus = async (id: number) => {
+    try {
+      const res = await api.toggleAdminReview(id);
+      setAdminReviews(adminReviews.map(r => r.id === id ? { ...r, is_approved: res.is_approved } : r));
+      showNotification(`Review status set to ${res.is_approved ? 'Public (Approved)' : 'Hidden'}.`);
+    } catch (err: any) {
+      showNotification(err.message, true);
+    }
+  };
+
+  const handleDeleteReview = async (id: number) => {
+    if (!confirm('Are you sure you want to permanently delete this client review?')) return;
+    try {
+      await api.deleteAdminReview(id);
+      setAdminReviews(adminReviews.filter(r => r.id !== id));
+      showNotification('Review deleted permanently.');
     } catch (err: any) {
       showNotification(err.message, true);
     }
@@ -389,6 +445,17 @@ export const AdminDashboardPage: React.FC = () => {
             }`}
           >
             Subscribers ({subscribers.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('reviews')}
+            className={`px-4 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'reviews'
+                ? 'bg-gold-gradient text-slate-950 shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Star className="w-3.5 h-3.5" />
+            <span>Reviews & URL ({adminReviews.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('settings')}
@@ -928,6 +995,7 @@ export const AdminDashboardPage: React.FC = () => {
                       <th className="p-4 font-semibold">Target Position</th>
                       <th className="p-4 font-semibold">Contact</th>
                       <th className="p-4 font-semibold">Profiles</th>
+                      <th className="p-4 font-semibold">Resume File</th>
                       <th className="p-4 font-semibold">Notes / Highlights</th>
                       <th className="p-4 font-semibold">Status</th>
                     </tr>
@@ -965,6 +1033,29 @@ export const AdminDashboardPage: React.FC = () => {
                             >
                               Portfolio
                             </a>
+                          )}
+                        </td>
+                        <td className="p-4 text-slate-300">
+                          {app.resume_file_name ? (
+                            <div className="space-y-1">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-medium">
+                                <FileText className="w-3 h-3" />
+                                <span className="max-w-[120px] truncate" title={app.resume_file_name}>
+                                  {app.resume_file_name}
+                                </span>
+                              </span>
+                              {app.resume_file_data && (
+                                <a
+                                  href={app.resume_file_data}
+                                  download={app.resume_file_name}
+                                  className="text-[10px] text-amber-400 hover:underline block font-semibold"
+                                >
+                                  Download Resume
+                                </a>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-500 text-[11px]">No file</span>
                           )}
                         </td>
                         <td className="p-4 text-slate-300 max-w-xs">
@@ -1091,6 +1182,219 @@ export const AdminDashboardPage: React.FC = () => {
                   Save New Password
                 </button>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================== */}
+        {/* TAB 8: CLIENT REVIEWS & GOOGLE REVIEW URL */}
+        {/* ========================================== */}
+        {activeTab === 'reviews' && (
+          <div className="space-y-8">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-xl font-heading font-bold text-white flex items-center gap-2">
+                  <Star className="w-5 h-5 text-amber-400 fill-amber-400" />
+                  <span>Review Section URL & Client Testimonials</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  Manage the Google Review URL configured for the review section and moderate client feedback.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={loadAllDashboardData}
+                  className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Refresh Data</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Google Review URL Configuration Panel */}
+            <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-amber-400/30 relative overflow-hidden">
+              <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-6">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-400 text-[11px] font-bold uppercase tracking-wider mb-2">
+                    <span>Live Review Destination URL</span>
+                  </div>
+                  <h4 className="text-base sm:text-lg font-heading font-bold text-white">
+                    Google Business Profile / Maps Review URL
+                  </h4>
+                  <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
+                    This URL is triggered when visitors click <strong>"Review Us on Google"</strong> on the homepage or <strong>"Open Google Reviews URL"</strong> inside the review dialog.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={reviewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-300 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <span>Test / Open URL</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(reviewUrl);
+                      setCopiedReviewUrl(true);
+                      setTimeout(() => setCopiedReviewUrl(false), 2000);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{copiedReviewUrl ? 'Copied!' : 'Copy URL'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Active URL Display Box */}
+              <div className="p-3.5 rounded-xl bg-black/60 border border-white/10 mb-6 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                <span className="text-[11px] font-bold uppercase text-slate-400 shrink-0">Active Review URL:</span>
+                <span className="text-xs font-mono text-amber-300 break-all select-all flex-1">
+                  {reviewUrl}
+                </span>
+              </div>
+
+              {/* URL Editor Form */}
+              <form onSubmit={handleSaveReviewUrl} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Update Google Review URL
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="url"
+                      required
+                      value={reviewUrlInput}
+                      onChange={(e) => setReviewUrlInput(e.target.value)}
+                      placeholder="https://search.google.com/local/writereview?placeid=..."
+                      className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingReviewUrl || reviewUrlInput === reviewUrl}
+                      className="px-6 py-2.5 rounded-xl bg-gold-gradient disabled:opacity-50 text-slate-950 font-bold text-xs uppercase tracking-wider hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>{savingReviewUrl ? 'Saving...' : 'Save Review URL'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Preset shortcuts */}
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-400">
+                  <span className="font-semibold text-slate-300">Quick Fill Presets:</span>
+                  <button
+                    type="button"
+                    onClick={() => setReviewUrlInput('https://search.google.com/local/writereview?placeid=ChIJ_StartupTechSolutions_Proddatur')}
+                    className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-amber-300 border border-white/5 text-[10px] cursor-pointer"
+                  >
+                    Google Place ID Review Link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReviewUrlInput('https://www.google.com/maps/search/?api=1&query=Startup+Tech+Solutions+Proddatur+Kadapa+Reviews')}
+                    className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-amber-300 border border-white/5 text-[10px] cursor-pointer"
+                  >
+                    Google Maps Business Search Link
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Client Reviews Moderation Table */}
+            <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-white/10 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h4 className="text-lg font-heading font-bold text-white">
+                    Client Testimonials Database ({adminReviews.length})
+                  </h4>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Reviews submitted by clients on your website or pre-seeded testimonials.
+                  </p>
+                </div>
+              </div>
+
+              {adminReviews.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 text-xs">
+                  No reviews recorded in database yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-slate-400 uppercase tracking-wider text-[10px]">
+                        <th className="pb-3 pl-3">Client</th>
+                        <th className="pb-3">Rating</th>
+                        <th className="pb-3">Testimonial Content</th>
+                        <th className="pb-3">Status</th>
+                        <th className="pb-3 text-right pr-3">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {adminReviews.map((rev) => (
+                        <tr key={rev.id} className="hover:bg-white/[0.02] transition-colors">
+                          <td className="py-4 pl-3">
+                            <div className="font-bold text-white">{rev.name}</div>
+                            <div className="text-[11px] text-amber-400/90">{rev.role || 'Client'}</div>
+                            {rev.created_at && (
+                              <div className="text-[10px] text-slate-500 mt-0.5">
+                                {new Date(rev.created_at).toLocaleDateString()}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-4">
+                            <div className="flex items-center gap-1 text-amber-400">
+                              {[...Array(rev.rating || 5)].map((_, i) => (
+                                <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
+                              ))}
+                              <span className="text-[11px] font-bold ml-1 text-slate-300">
+                                {rev.rating}/5
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-4 max-w-md">
+                            <p className="text-slate-300 text-xs leading-relaxed line-clamp-3">
+                              "{rev.content}"
+                            </p>
+                          </td>
+                          <td className="py-4">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleReviewStatus(rev.id)}
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition-colors cursor-pointer ${
+                                rev.is_approved
+                                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
+                                  : 'bg-slate-500/15 text-slate-400 border border-slate-500/30 hover:bg-slate-500/25'
+                              }`}
+                            >
+                              {rev.is_approved ? '✓ Live on Site' : '✕ Hidden'}
+                            </button>
+                          </td>
+                          <td className="py-4 text-right pr-3">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReview(rev.id)}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition-colors cursor-pointer"
+                              title="Delete Review"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}

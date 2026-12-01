@@ -94,6 +94,9 @@ export interface JobApplication {
   linkedin_url?: string;
   portfolio_url?: string;
   resume_note?: string;
+  resume_file_name?: string;
+  resume_file_data?: string;
+  resume_file_size?: string;
   status: string;
   created_at: string;
 }
@@ -118,6 +121,15 @@ export interface User {
   email: string;
   role: string;
   name: string;
+}
+
+export interface Review {
+  id: number;
+  name: string;
+  role: string;
+  content: string;
+  rating: number;
+  created_at?: string;
 }
 
 export interface DashboardStats {

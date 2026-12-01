@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { db } from './db.js';
 import { authMiddleware, AuthenticatedRequest, generateToken } from './auth.js';
+import { sendEnquiryNotification, sendCareerApplicationNotification, COMPANY_EMAILS } from './email.js';
 
 export const apiRouter = Router();
 
@@ -201,7 +202,17 @@ apiRouter.get('/careers/:slug', (req: Request, res: Response) => {
 
 apiRouter.post('/careers/:slug/apply', (req: Request, res: Response) => {
   try {
-    const { name, email, phone, linkedin, portfolio, resume_note } = req.body;
+    const {
+      name,
+      email,
+      phone,
+      linkedin,
+      portfolio,
+      resume_note,
+      resume_file_name,
+      resume_file_data,
+      resume_file_size
+    } = req.body;
 
     if (!name || !email || !phone) {
       res.status(400).json({ error: 'Name, email, and phone number are required.' });
@@ -219,14 +230,48 @@ apiRouter.post('/careers/:slug/apply', (req: Request, res: Response) => {
     const jobTitle = job ? job.title : 'General Application';
 
     const insert = db.prepare(`
-      INSERT INTO job_applications (job_id, job_title, applicant_name, applicant_email, applicant_phone, linkedin_url, portfolio_url, resume_note)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(jobId, jobTitle, name.trim(), email.trim(), phone.trim(), linkedin || '', portfolio || '', resume_note || '');
+      INSERT INTO job_applications (
+        job_id, job_title, applicant_name, applicant_email, applicant_phone,
+        linkedin_url, portfolio_url, resume_note,
+        resume_file_name, resume_file_data, resume_file_size
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      jobId,
+      jobTitle,
+      name.trim(),
+      email.trim(),
+      phone.trim(),
+      linkedin || '',
+      portfolio || '',
+      resume_note || '',
+      resume_file_name || null,
+      resume_file_data || null,
+      resume_file_size || null
+    );
+
+    // Backend email dispatch to company inbox and confirmation to applicant
+    sendCareerApplicationNotification({
+      id: insert.lastInsertRowid,
+      jobTitle,
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      linkedin,
+      portfolio,
+      resumeNote: resume_note,
+      resumeFileName: resume_file_name,
+      resumeFileData: resume_file_data,
+      resumeFileSize: resume_file_size
+    }).catch((err) => console.error('[Career Application Email Error]', err));
 
     res.status(201).json({
       success: true,
-      message: 'Application submitted successfully! Our recruiting team will review your qualifications and contact you.',
-      application_id: insert.lastInsertRowid
+      message: resume_file_name
+        ? `Application and resume (${resume_file_name}) submitted successfully! Our recruiting team at careers@startuptechsolutions.in will review your profile.`
+        : 'Application submitted successfully! Our recruiting team at careers@startuptechsolutions.in will review your qualifications and contact you.',
+      application_id: insert.lastInsertRowid,
+      company_email: 'careers@startuptechsolutions.in'
     });
   } catch (err: any) {
     res.status(500).json({ error: 'Application submission failed', details: err.message });
@@ -271,10 +316,24 @@ apiRouter.post('/enquiries', (req: Request, res: Response) => {
       message.trim()
     );
 
+    // Backend email dispatch to company inboxes and confirmation to client
+    sendEnquiryNotification({
+      id: insert.lastInsertRowid,
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone ? phone.trim() : undefined,
+      service: service ? service.trim() : undefined,
+      budget: budget ? budget.trim() : undefined,
+      timeline: timeline ? timeline.trim() : undefined,
+      message: message.trim(),
+      type
+    }).catch((err) => console.error('[Enquiry Email Dispatch Error]', err));
+
     res.status(201).json({
       success: true,
-      message: 'Thank you for reaching out to Startup Tech Solutions! Our team will respond within 24 hours.',
-      enquiry_id: insert.lastInsertRowid
+      message: 'Thank you for reaching out! Your enquiry has been sent directly to our email (startuptechsolutions.in@gmail.com). Our team will connect with you within 24 hours.',
+      enquiry_id: insert.lastInsertRowid,
+      dispatched_to: COMPANY_EMAILS.primary
     });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to record enquiry', details: err.message });
@@ -677,5 +736,144 @@ apiRouter.post('/admin/change-password', authMiddleware, (req: AuthenticatedRequ
     res.json({ success: true, message: 'Password updated successfully.' });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to update password', details: err.message });
+  }
+});
+
+// ==========================================
+// CLIENT REVIEWS & TESTIMONIALS ENDPOINTS
+// ==========================================
+apiRouter.get('/reviews', (_req: Request, res: Response) => {
+  try {
+    const list = db.prepare('SELECT id, name, role, content, rating, created_at FROM reviews WHERE is_approved = 1 ORDER BY id DESC').all();
+    res.json(list);
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to retrieve reviews', details: err.message });
+  }
+});
+
+apiRouter.post('/reviews', (req: Request, res: Response) => {
+  try {
+    const { name, role, content, rating } = req.body;
+    if (!name || !content) {
+      res.status(400).json({ error: 'Name and review content are required.' });
+      return;
+    }
+
+    const starRating = Math.max(1, Math.min(5, Number(rating) || 5));
+    const result = db.prepare(`
+      INSERT INTO reviews (name, role, content, rating, is_approved)
+      VALUES (?, ?, ?, ?, 1)
+    `).run(
+      String(name).trim(),
+      String(role || 'Valued Client').trim(),
+      String(content).trim(),
+      starRating
+    );
+
+    const created = db.prepare('SELECT id, name, role, content, rating, created_at FROM reviews WHERE id = ?').get(result.lastInsertRowid);
+
+    res.status(201).json({
+      success: true,
+      message: 'Thank you for your valuable review! Your testimonial is now published.',
+      review: created
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to submit review', details: err.message });
+  }
+});
+
+// ==========================================
+// REVIEW URL SETTINGS & ADMIN MANAGEMENT
+// ==========================================
+apiRouter.get('/settings/review-url', (_req: Request, res: Response) => {
+  try {
+    const row = db.prepare('SELECT value FROM site_settings WHERE key = ?').get('google_review_url') as any;
+    const url = row?.value || 'https://share.google/CVuKDIQy2w9mLWps3';
+    res.json({ url });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to get review URL', details: err.message });
+  }
+});
+
+// Allow saving company review URL or Google Maps URL directly
+apiRouter.post('/settings/review-url', (req: Request, res: Response) => {
+  try {
+    const { url } = req.body;
+    if (!url || typeof url !== 'string' || !url.trim()) {
+      res.status(400).json({ error: 'A valid URL is required.' });
+      return;
+    }
+
+    db.prepare(`
+      INSERT INTO site_settings (key, value, updated_at)
+      VALUES ('google_review_url', ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
+    `).run(url.trim());
+
+    res.json({ success: true, message: 'Google Review / Maps URL saved successfully.', url: url.trim() });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to update review URL', details: err.message });
+  }
+});
+
+apiRouter.post('/admin/settings/review-url', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { url } = req.body;
+    if (!url || typeof url !== 'string' || !url.trim()) {
+      res.status(400).json({ error: 'A valid URL is required.' });
+      return;
+    }
+
+    db.prepare(`
+      INSERT INTO site_settings (key, value, updated_at)
+      VALUES ('google_review_url', ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
+    `).run(url.trim());
+
+    res.json({ success: true, message: 'Google Review URL updated successfully.', url: url.trim() });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to update review URL', details: err.message });
+  }
+});
+
+apiRouter.get('/admin/email-logs', authMiddleware, (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const logs = db.prepare('SELECT * FROM email_logs ORDER BY id DESC LIMIT 50').all();
+    res.json(logs);
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to retrieve email logs', details: err.message });
+  }
+});
+
+apiRouter.get('/admin/reviews', authMiddleware, (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const reviews = db.prepare('SELECT * FROM reviews ORDER BY id DESC').all();
+    res.json(reviews);
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to retrieve reviews', details: err.message });
+  }
+});
+
+apiRouter.delete('/admin/reviews/:id', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    db.prepare('DELETE FROM reviews WHERE id = ?').run(req.params.id);
+    res.json({ success: true, message: 'Review deleted successfully.' });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to delete review', details: err.message });
+  }
+});
+
+apiRouter.patch('/admin/reviews/:id/toggle', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const review = db.prepare('SELECT is_approved FROM reviews WHERE id = ?').get(req.params.id) as any;
+    if (!review) {
+      res.status(404).json({ error: 'Review not found.' });
+      return;
+    }
+    const newStatus = review.is_approved ? 0 : 1;
+    db.prepare('UPDATE reviews SET is_approved = ? WHERE id = ?').run(newStatus, req.params.id);
+    res.json({ success: true, is_approved: newStatus });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to toggle review status', details: err.message });
   }
 });

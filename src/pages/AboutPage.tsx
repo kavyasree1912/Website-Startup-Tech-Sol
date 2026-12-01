@@ -23,9 +23,15 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onOpenEnquiry }) => {
   const leadershipTeam = [
     {
       name: 'Shaik Mohammad Faheem Jalal',
-      role: 'Managing Director — Expert in GMB Setup & Operations',
+      role: 'CFO (Chief Financial Officer)',
       image: '/team-faheem.png',
-      bio: 'Leads operational strategy and local enterprise discovery, specializing in Google My Business authority rankings, enterprise client relations, and operational scaling.'
+      bio: 'CFO (Chief Financial Officer): As the Chief Financial Officer, he spearheads corporate financial planning, capital allocation, fiscal governance, budgeting, and investment strategies to ensure strong fiscal health and sustainable enterprise expansion for Startup Tech Solutions.'
+    },
+    {
+      name: 'Syed Abdul Akram',
+      role: 'MD (Managing Director)',
+      image: '/assets/aistudio/image_58a61af9.png',
+      bio: 'MD (Managing Director): As Managing Director, Syed Abdul Akram drives overarching corporate operations, strategic enterprise expansion, strategic alliances, client governance, and operational execution across domestic and international technology initiatives.'
     }
   ];
 
@@ -147,7 +153,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onOpenEnquiry }) => {
             </p>
           </div>
 
-          <div className="max-w-2xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-6xl mx-auto">
             {leadershipTeam.map((member, idx) => (
               <div
                 key={idx}

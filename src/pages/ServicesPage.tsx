@@ -12,7 +12,12 @@ import {
   CheckCircle2,
   ArrowRight,
   Sparkles,
-  Layers
+  Layers,
+  Star,
+  Megaphone,
+  MapPin,
+  Video,
+  Palette
 } from 'lucide-react';
 
 interface ServicesPageProps {
@@ -46,6 +51,11 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onOpenEnquiry }) => 
       case 'Cpu': return <Cpu className="w-7 h-7 text-amber-400" />;
       case 'ShoppingBag': return <ShoppingBag className="w-7 h-7 text-amber-400" />;
       case 'Building2': return <Building2 className="w-7 h-7 text-amber-400" />;
+      case 'Sparkles': return <Sparkles className="w-7 h-7 text-amber-400" />;
+      case 'Star': return <Star className="w-7 h-7 text-amber-400" />;
+      case 'MapPin': return <MapPin className="w-7 h-7 text-amber-400" />;
+      case 'Video': return <Video className="w-7 h-7 text-amber-400" />;
+      case 'Palette': return <Palette className="w-7 h-7 text-amber-400" />;
       default: return <Layers className="w-7 h-7 text-amber-400" />;
     }
   };
@@ -83,14 +93,16 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onOpenEnquiry }) => 
           <div className="space-y-12">
             {services.map((service, index) => {
               const isEven = index % 2 === 1;
+              const hasImage = !!service.image_url;
+
               return (
                 <div
                   key={service.slug}
                   className="glass-panel p-8 sm:p-10 rounded-3xl border border-white/10 hover:border-amber-400/40 transition-all duration-300"
                 >
-                  <div className={`grid grid-cols-1 lg:grid-cols-12 gap-10 items-center ${isEven ? 'lg:flex-row-reverse' : ''}`}>
+                  <div className={`grid grid-cols-1 ${hasImage ? 'lg:grid-cols-12' : 'lg:grid-cols-1'} gap-10 items-center ${hasImage && isEven ? 'lg:flex-row-reverse' : ''}`}>
                     {/* Content Column */}
-                    <div className="lg:col-span-7 space-y-5">
+                    <div className={hasImage ? 'lg:col-span-7 space-y-5' : 'space-y-5'}>
                       <div className="flex items-center gap-4">
                         <div className="w-14 h-14 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center shrink-0">
                           {getServiceIcon(service.icon_name)}
@@ -119,9 +131,9 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onOpenEnquiry }) => 
                         <h4 className="text-xs uppercase font-bold text-slate-400 tracking-wider mb-3">
                           Key Capabilities & Deliverables
                         </h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className={`grid grid-cols-1 ${hasImage ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-2.5`}>
                           {service.features.map((feat, fIdx) => (
-                            <div key={fIdx} className="flex items-start gap-2 text-xs text-slate-300">
+                            <div key={fIdx} className="flex items-start gap-2 text-xs text-slate-300 bg-white/5 p-2.5 rounded-xl border border-white/5">
                               <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                               <span>{feat}</span>
                             </div>
@@ -146,23 +158,25 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onOpenEnquiry }) => 
                       </div>
                     </div>
 
-                    {/* Preview Image / Visual Column */}
-                    <div className="lg:col-span-5">
-                      <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-[#0A0E18] aspect-[4/3] group cursor-pointer"
-                           onClick={() => navigate('service-detail', service.slug)}>
-                        <img
-                          src={service.image_url || '/portfolio-enterprise-web.png'}
-                          alt={service.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-6">
-                          <span className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
-                            <span>Inspect Architecture Roadmap</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </span>
+                    {/* Preview Image Column (Only if image exists) */}
+                    {hasImage && (
+                      <div className="lg:col-span-5">
+                        <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-[#0A0E18] aspect-[4/3] group cursor-pointer"
+                             onClick={() => navigate('service-detail', service.slug)}>
+                          <img
+                            src={service.image_url}
+                            alt={service.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-6">
+                            <span className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                              <span>Inspect Specifications</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
               );

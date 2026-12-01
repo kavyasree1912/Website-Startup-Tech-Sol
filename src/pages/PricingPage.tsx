@@ -47,23 +47,6 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEnquiry }) => {
 
   const businessServices: ServiceDetailItem[] = [
     {
-      id: 'product-research',
-      title: 'Product Research',
-      category: 'Strategic Research',
-      description: 'In-depth market viability, competitor intelligence, and unit economics validation before capital deployment.',
-      deliverables: [
-        'TAM, SAM & SOM total addressable market analysis',
-        'Top 10 competitor feature teardown & pricing matrix',
-        'High-converting customer persona identification',
-        'Unit economics, margins & payback period modeling',
-        'Risk assessment & regulatory barriers check',
-        'Executive strategy deck and recommendations'
-      ],
-      timeline: '7 - 10 Business Days',
-      benefits: ['De-risk your investment', 'Find your unfair market advantage', 'Investor-ready feasibility'],
-      serviceName: 'Product Research'
-    },
-    {
       id: 'website-design',
       title: 'Website Design',
       category: 'Digital Experience',
@@ -98,7 +81,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEnquiry }) => {
     },
     {
       id: 'gmb-setup',
-      title: 'GMB Setup',
+      title: 'GMB Setup & Profile Verification',
       category: 'Local Visibility',
       description: 'Google My Business verification, local map optimization, and review funnel setup.',
       deliverables: [
@@ -110,60 +93,90 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEnquiry }) => {
       ],
       timeline: '2 - 5 Business Days',
       benefits: ['Top placement on Google Maps', 'Attract local customers', 'Elevate customer trust'],
-      serviceName: 'Google My Business (GMB) Setup'
+      serviceName: 'Google Business Profile & Local Search Optimization'
     },
     {
-      id: 'auditing-gst',
-      title: 'Auditing GST Filing',
-      category: 'Financial Compliance',
-      description: 'Comprehensive business financial compliance, quarterly auditing, and GST return filing.',
+      id: 'google-business-growth',
+      title: 'Google Business Profile & Local SEO Packages',
+      category: 'Local SEO & Ranking',
+      description: 'Take your business forward on Google! Complete Google Business Profile setup, local SEO map 3-pack rankings, keyword strategy, and 5-star review growth.',
       deliverables: [
-        'Monthly/Quarterly GSTR-1, GSTR-3B and annual GSTR-9 returns',
-        'Input Tax Credit (ITC) reconciliation with GSTR-2B',
-        'Financial statement auditing and balance sheet verification',
-        'TDS/TCS compliances and tax ledger verification',
-        'Advisory for department tax notices and queries'
+        'BASIC Profile Setup Package: Profile Setup, Business Details & Category Selection, Location/Contact Config, Verification Guidance & Map Listing',
+        'GROWTH Local Visibility Package: Everything in Basic + Profile Optimization, Up to 15 Photos/Videos, 4 Monthly Posts, Review Management & Competitor Analysis',
+        'PREMIUM Ranking & Growth Package: Everything in Growth + Advanced Local SEO, Keyword Strategy, 8 Monthly Posts, Review Support & Monthly Insights Reports',
+        'Inbound Call & WhatsApp Lead Generation Integration (Call / WhatsApp: +91 8688450435)',
+        'Continuous support, photo/video optimization, and monthly performance reports'
       ],
-      timeline: 'Ongoing Monthly / Quarterly Retainer',
-      benefits: ['100% legal compliance', 'Zero penalty risk', 'Peace of mind for founders'],
-      serviceName: 'Auditing & GST Filing'
+      timeline: '3 - 5 Days Setup + Monthly Growth',
+      benefits: ['Attract local customers from Google', 'Rank #1 on Google Maps', 'Boost 5-Star Reviews', 'Inbound Call Generation'],
+      serviceName: 'Google Business Profile & Local Search Optimization'
     }
   ];
 
   const creativeServices: ServiceDetailItem[] = [
     {
-      id: 'video-editing',
-      title: 'Video Editing',
+      id: 'video-editing-real-human',
+      title: 'Video Editing with Real Human',
       category: 'Creative Media',
-      description: 'Reels, YouTube shorts, long-form podcast & commercial editing engineered for engagement and retention.',
+      description: 'Reels, YouTube shorts, long-form podcast & commercial editing engineered from authentic real human footage.',
       deliverables: [
-        'High-retention dynamic pacing & cut transitions',
+        'High-retention dynamic pacing & real human cut transitions',
         'Animated subtitle captions, b-roll & sound effects',
         'Multi-platform aspect ratios (9:16 vertical, 16:9 widescreen)',
         'Professional studio color grading & audio mastering'
       ],
       timeline: '2 - 4 Business Days',
-      benefits: ['Higher viewer retention', 'Algorithm-optimized formats', 'Ready to publish'],
-      serviceName: 'Creative Services'
+      benefits: ['Authentic human engagement', 'Algorithm-optimized formats', 'Ready to publish'],
+      serviceName: 'Video Editing with Real Human'
     },
     {
-      id: 'ugc-creation',
-      title: 'UGC Creation with AI',
+      id: 'ugc-presentation-ads-ai',
+      title: 'UGC and Presentation Ads with AI',
       category: 'Creative Media',
-      description: 'High-converting user-generated content powered by synthetic voices, lifelike AI avatars, and targeted ad scripting.',
+      description: 'High-converting user-generated content and presentation ads powered by synthetic voiceovers and realistic AI avatars.',
       deliverables: [
-        'Persona-matched AI avatar & voice selection',
+        'Persona-matched AI avatar & realistic voice selection',
         'Direct-response hook & script drafting',
-        'Multi-angle product showcase cutdowns',
-        'TikTok, Instagram Reels & YouTube Shorts optimization'
+        'Multi-angle product showcase cutdowns & 3D presentation overlays',
+        'TikTok, Instagram Reels & YouTube Shorts ad optimization'
       ],
       timeline: '2 - 3 Business Days',
-      benefits: ['Scalable ad variants', 'Lower production cost', 'Rapid testing'],
-      serviceName: 'Creative Services'
+      benefits: ['Scalable ad variants', 'Lower production cost', 'Rapid A/B testing'],
+      serviceName: 'UGC and Presentation Ads with AI'
+    },
+    {
+      id: 'human-presentation-video-ads',
+      title: 'Human Presentation Video Ads',
+      category: 'Creative Media',
+      description: 'Professional spokesperson video ads and on-camera human brand presenters tailored to drive trust and conversions.',
+      deliverables: [
+        'On-camera spokesperson talent & teleprompter script execution',
+        'Studio lighting, multi-camera angles & professional audio',
+        'Direct-response ad hooks and call-to-action variants',
+        'Vertical (9:16) and widescreen (16:9) high-definition exports'
+      ],
+      timeline: '3 - 5 Business Days',
+      benefits: ['Build instant brand credibility', 'Higher ad click-through rates', 'Studio-quality presentation'],
+      serviceName: 'Human Presentation Video Ads'
+    },
+    {
+      id: 'graphics-designing',
+      title: 'Graphics Designing',
+      category: 'Design Systems',
+      description: 'End-to-end visual graphics design suite for digital marketing campaigns, brand assets, and marketing materials.',
+      deliverables: [
+        'Bespoke visual graphic designs & marketing collateral',
+        'Brand-aligned color schemes, typography & iconography',
+        'Vector source files and high-res print/digital exports',
+        'Editable Canva & Figma design templates'
+      ],
+      timeline: '2 - 4 Business Days',
+      benefits: ['Consistent visual identity', 'Versatile digital & print assets', 'Fast turnarounds'],
+      serviceName: 'Graphic Design, Logo & Brand Collaterals'
     },
     {
       id: 'brand-identity',
-      title: 'Logo & Brand Identity',
+      title: 'Logo & Brand Identity Design',
       category: 'Design Systems',
       description: 'Vector brand logos, typography palettes, iconography systems, and comprehensive style usage guidelines.',
       deliverables: [
@@ -174,11 +187,11 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEnquiry }) => {
       ],
       timeline: '5 - 7 Business Days',
       benefits: ['Distinct market authority', 'Pixel-perfect across all media', 'Full copyright ownership'],
-      serviceName: 'Creative Services'
+      serviceName: 'Graphic Design, Logo & Brand Collaterals'
     },
     {
       id: 'business-card-stationery',
-      title: 'Business Card & Stationery',
+      title: 'Business Card & Stationery Design',
       category: 'Design Systems',
       description: 'Print-ready luxury foil, matte, embossed, and spot-UV business cards with cohesive executive corporate stationery.',
       deliverables: [
@@ -189,7 +202,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEnquiry }) => {
       ],
       timeline: '2 - 4 Business Days',
       benefits: ['Premium tactile impression', 'Printer-ready specifications', 'Corporate consistency'],
-      serviceName: 'Creative Services'
+      serviceName: 'Graphic Design, Logo & Brand Collaterals'
     },
     {
       id: 'brochure-design',
@@ -204,7 +217,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEnquiry }) => {
       ],
       timeline: '4 - 7 Business Days',
       benefits: ['Investor & enterprise ready', 'Compelling visual storytelling', 'Digital & print compatible'],
-      serviceName: 'Creative Services'
+      serviceName: 'Graphic Design, Logo & Brand Collaterals'
     },
     {
       id: 'social-media-design',
@@ -219,7 +232,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEnquiry }) => {
       ],
       timeline: '1 - 3 Business Days',
       benefits: ['Brand consistency across feeds', 'Optimized for save & share metrics', 'Quick deployment'],
-      serviceName: 'Creative Services'
+      serviceName: 'Graphic Design, Logo & Brand Collaterals'
     },
     {
       id: 'flyer-poster-design',
@@ -234,7 +247,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onOpenEnquiry }) => {
       ],
       timeline: '2 - 3 Business Days',
       benefits: ['Immediate visual impact', 'High readability from distance', 'Omnichannel utility'],
-      serviceName: 'Creative Services'
+      serviceName: 'Graphic Design, Logo & Brand Collaterals'
     }
   ];
 

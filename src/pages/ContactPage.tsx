@@ -11,8 +11,12 @@ import {
   ExternalLink,
   MessageSquare,
   Shield,
-  Sparkles
+  Sparkles,
+  Instagram,
+  Linkedin
 } from 'lucide-react';
+
+import { triggerWhatsAppEnquiry } from '../utils/whatsapp.js';
 
 export const ContactPage: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -34,7 +38,7 @@ export const ContactPage: React.FC = () => {
     setStatus(null);
 
     try {
-      const res = await api.submitEnquiry({
+      await api.submitEnquiry({
         type: 'contact',
         name: formData.name,
         email: formData.email,
@@ -45,7 +49,22 @@ export const ContactPage: React.FC = () => {
         message: formData.message,
         honeypot: formData.honeypot
       });
-      setStatus({ success: true, message: res.message });
+
+      // Dispatch directly to company WhatsApp
+      triggerWhatsAppEnquiry({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        service: formData.service,
+        budget: formData.budget,
+        timeline: formData.timeline,
+        message: formData.message
+      });
+
+      setStatus({
+        success: true,
+        message: 'Your inquiry has been dispatched directly to company WhatsApp (+91 8688450435)!'
+      });
       setFormData({
         name: '',
         email: '',
@@ -57,7 +76,20 @@ export const ContactPage: React.FC = () => {
         honeypot: ''
       });
     } catch (err: any) {
-      setStatus({ success: false, message: err.message || 'Submission failed. Please try again.' });
+      // Fallback: trigger WhatsApp directly
+      triggerWhatsAppEnquiry({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        service: formData.service,
+        budget: formData.budget,
+        timeline: formData.timeline,
+        message: formData.message
+      });
+      setStatus({
+        success: true,
+        message: 'Redirected directly to company WhatsApp (+91 8688450435)!'
+      });
     } finally {
       setLoading(false);
     }
@@ -97,12 +129,12 @@ export const ContactPage: React.FC = () => {
               <div className="space-y-4 text-sm">
                 <a
                   href="mailto:startuptechsolutions.in@gmail.com"
-                  className="flex items-start gap-3 p-4 rounded-xl bg-white/5 border border-white/5 hover:border-amber-400/40 transition-colors group"
+                  className="flex items-start gap-3 p-4 rounded-xl bg-white/5 border border-white/5 hover:border-amber-400/40 transition-colors group min-w-0 overflow-hidden"
                 >
                   <Mail className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="text-xs text-slate-400 font-medium">Email Address</div>
-                    <div className="text-white font-semibold group-hover:text-amber-300 transition-colors">
+                    <div className="text-white font-semibold group-hover:text-amber-300 transition-colors break-all text-xs sm:text-sm">
                       startuptechsolutions.in@gmail.com
                     </div>
                   </div>
@@ -110,12 +142,12 @@ export const ContactPage: React.FC = () => {
 
                 <a
                   href="tel:+918688450435"
-                  className="flex items-start gap-3 p-4 rounded-xl bg-white/5 border border-white/5 hover:border-amber-400/40 transition-colors group"
+                  className="flex items-start gap-3 p-4 rounded-xl bg-white/5 border border-white/5 hover:border-amber-400/40 transition-colors group min-w-0 overflow-hidden"
                 >
                   <Phone className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="text-xs text-slate-400 font-medium">Direct Telephone</div>
-                    <div className="text-white font-semibold group-hover:text-amber-300 transition-colors">
+                    <div className="text-white font-semibold group-hover:text-amber-300 transition-colors break-all text-xs sm:text-sm">
                       +91 8688450435
                     </div>
                   </div>
@@ -125,29 +157,29 @@ export const ContactPage: React.FC = () => {
                   href="https://wa.me/+918688450435?text=Hello%20Startup%20Tech%20Solutions,%20I%20would%20like%20to%20discuss%20a%20project."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-start gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 hover:border-emerald-500/50 transition-colors group"
+                  className="flex items-start gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 hover:border-emerald-500/50 transition-colors group min-w-0 overflow-hidden"
                 >
                   <MessageSquare className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-xs text-emerald-300 font-medium flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs text-emerald-300 font-medium flex items-center gap-1.5 flex-wrap">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                       <span>Instant WhatsApp Chat</span>
                       <ExternalLink className="w-3 h-3" />
                     </div>
-                    <div className="text-white font-semibold group-hover:text-emerald-300 transition-colors">
+                    <div className="text-white font-semibold group-hover:text-emerald-300 transition-colors break-all text-xs sm:text-sm">
                       +91 8688450435
                     </div>
                   </div>
                 </a>
 
-                <div className="flex items-start gap-3 p-4 rounded-xl bg-white/5 border border-white/5">
+                <div className="flex items-start gap-3 p-4 rounded-xl bg-white/5 border border-white/5 min-w-0 overflow-hidden">
                   <MapPin className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="text-xs text-slate-400 font-medium">Registered Headquarters</div>
-                    <div className="text-white font-semibold">
+                    <div className="text-white font-semibold text-xs sm:text-sm break-words">
                       Main Road, Proddatur
                     </div>
-                    <div className="text-xs text-slate-400 mt-0.5">
+                    <div className="text-xs text-slate-400 mt-0.5 break-words">
                       Kadapa District, Andhra Pradesh, India — 516360
                     </div>
                   </div>
@@ -162,6 +194,52 @@ export const ContactPage: React.FC = () => {
                       <p>Saturday: 10:00 AM – 4:00 PM IST</p>
                       <p className="text-slate-500">Sunday: Closed (Emergency Support Active)</p>
                     </div>
+                  </div>
+                </div>
+
+                {/* Official Social Media Connect Cards */}
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-white/[0.03] to-transparent border border-amber-400/25 space-y-3">
+                  <div className="text-xs font-bold text-white uppercase tracking-wider flex items-center justify-between">
+                    <span>Official Social Profiles</span>
+                    <span className="text-[10px] text-amber-400 font-semibold">Verified Channels</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <a
+                      href="https://www.instagram.com/startup_tech_solutions?dlrf=MWgwaHphOWNidWs4ag=="
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-3 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 border border-pink-500/30 text-white transition-all flex items-center gap-3 group cursor-pointer"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-pink-500/20 text-pink-400 flex items-center justify-center shrink-0">
+                        <Instagram className="w-4 h-4 text-pink-400 group-hover:scale-110 transition-transform" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] text-pink-300 font-medium">Instagram</div>
+                        <div className="text-xs font-bold text-white truncate">
+                          @startup_tech_solutions
+                        </div>
+                      </div>
+                      <ExternalLink className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+                    </a>
+
+                    <a
+                      href="https://www.linkedin.com/company/startuptech-solutions/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-3 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-white transition-all flex items-center gap-3 group cursor-pointer"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
+                        <Linkedin className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] text-sky-300 font-medium">LinkedIn</div>
+                        <div className="text-xs font-bold text-white truncate">
+                          Startup Tech Solutions
+                        </div>
+                      </div>
+                      <ExternalLink className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                    </a>
                   </div>
                 </div>
               </div>
@@ -186,24 +264,53 @@ export const ContactPage: React.FC = () => {
               <h2 className="text-2xl font-heading font-bold text-white mb-2">
                 Send Us a Direct Message
               </h2>
-              <p className="text-xs text-slate-400 mb-8">
-                Fill out the form below. All inquiries are saved to our secure database and reviewed by our core architecture team.
+              <p className="text-xs text-slate-400 mb-6">
+                Fill out the form below. As soon as you enter your details and submit, the inquiry is directly dispatched to our official company email address.
               </p>
 
+              {/* Direct Mailbox Notice */}
+              <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-transparent border border-amber-400/30 text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5 font-medium">
+                  <div className="w-8 h-8 rounded-lg bg-amber-400/20 border border-amber-400/30 text-amber-400 flex items-center justify-center shrink-0">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-white text-sm">Direct Company Email Delivery</div>
+                    <div className="text-amber-300/90 text-xs">
+                      Enquiries go straight to <strong className="text-amber-200">startuptechsolutions.in@gmail.com</strong>
+                    </div>
+                  </div>
+                </div>
+                <a
+                  href="mailto:startuptechsolutions.in@gmail.com?subject=Direct Project Consultation"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 font-semibold text-xs border border-amber-400/30 transition-colors shrink-0 self-start sm:self-auto"
+                >
+                  <span>Open Email Directly</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
               {status?.success ? (
-                <div className="py-12 text-center space-y-4">
+                <div className="py-8 text-center space-y-4">
                   <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto">
                     <CheckCircle2 className="w-8 h-8" />
                   </div>
                   <h3 className="text-2xl font-heading font-bold text-white">
-                    Message Successfully Sent!
+                    Message Dispatched to WhatsApp!
                   </h3>
                   <p className="text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
                     {status.message}
                   </p>
+                  <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 max-w-md mx-auto text-xs text-slate-300 space-y-1 text-left">
+                    <div className="flex items-center gap-1.5 text-emerald-400 font-semibold">
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>WhatsApp Connection:</span>
+                    </div>
+                    <div>&bull; Official Number: <strong className="text-white">+91 8688450435</strong></div>
+                  </div>
                   <button
                     onClick={() => setStatus(null)}
-                    className="mt-4 px-6 py-2.5 rounded-lg bg-gold-gradient text-slate-950 font-semibold text-xs uppercase tracking-wider"
+                    className="mt-4 px-6 py-2.5 rounded-lg bg-gold-gradient text-slate-950 font-semibold text-xs uppercase tracking-wider cursor-pointer"
                   >
                     Send Another Message
                   </button>

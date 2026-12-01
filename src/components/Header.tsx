@@ -6,7 +6,9 @@ import {
   X,
   ShieldCheck,
   ChevronRight,
-  Sparkles
+  Sparkles,
+  Instagram,
+  Linkedin
 } from 'lucide-react';
 
 export const Header: React.FC<{ onOpenEnquiry?: () => void }> = ({ onOpenEnquiry }) => {
@@ -98,10 +100,33 @@ export const Header: React.FC<{ onOpenEnquiry?: () => void }> = ({ onOpenEnquiry
           </nav>
 
           {/* Desktop Actions */}
-          <div className="hidden lg:flex items-center gap-4">
+          <div className="hidden lg:flex items-center gap-3">
+            {/* Official Social Links */}
+            <a
+              href="https://www.instagram.com/startup_tech_solutions?dlrf=MWgwaHphOWNidWs4ag=="
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 rounded-lg text-slate-300 hover:text-pink-400 hover:bg-white/5 transition-colors cursor-pointer"
+              title="Follow Startup Tech Solutions on Instagram"
+              aria-label="Instagram"
+            >
+              <Instagram className="w-4 h-4 text-pink-400" />
+            </a>
+
+            <a
+              href="https://www.linkedin.com/company/startuptech-solutions/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 rounded-lg text-slate-300 hover:text-sky-400 hover:bg-white/5 transition-colors cursor-pointer"
+              title="Connect with Startup Tech Solutions on LinkedIn"
+              aria-label="LinkedIn"
+            >
+              <Linkedin className="w-4 h-4 text-sky-400" />
+            </a>
+
             <button
               onClick={() => (onOpenEnquiry ? onOpenEnquiry() : navigate('contact'))}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-gold-gradient text-slate-950 hover:opacity-90 transition-all duration-200 shadow-md shadow-amber-500/20 flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold rounded-lg bg-gold-gradient text-slate-950 hover:opacity-90 transition-all duration-200 shadow-md shadow-amber-500/20 flex items-center gap-2 cursor-pointer ml-1"
             >
               <Sparkles className="w-4 h-4 text-slate-950" />
               <span>Start Project</span>
@@ -167,26 +192,39 @@ export const Header: React.FC<{ onOpenEnquiry?: () => void }> = ({ onOpenEnquiry
           </div>
 
           <div className="pt-6 mt-6 border-t border-white/10 space-y-4">
-            <div className="grid grid-cols-2 gap-3 pt-2">
+            <div className="pt-2">
               <button
                 onClick={() => {
                   setMobileMenuOpen(false);
                   if (onOpenEnquiry) onOpenEnquiry();
                   else navigate('contact');
                 }}
-                className="w-full py-2.5 text-center text-sm font-semibold rounded-lg bg-gold-gradient text-slate-950"
+                className="w-full py-3 text-center text-sm font-semibold rounded-xl bg-gold-gradient text-slate-950 cursor-pointer shadow-md shadow-amber-500/10"
               >
                 Start Project
               </button>
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  navigate(user ? 'admin-dashboard' : 'admin-login');
-                }}
-                className="w-full py-2.5 text-center text-sm font-medium rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10"
+            </div>
+
+            {/* Mobile Social Links */}
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <a
+                href="https://www.instagram.com/startup_tech_solutions?dlrf=MWgwaHphOWNidWs4ag=="
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-pink-500/10 border border-pink-500/20 text-pink-400 font-semibold text-xs flex items-center justify-center gap-2"
               >
-                {user ? 'Dashboard' : 'Admin Login'}
-              </button>
+                <Instagram className="w-4 h-4 text-pink-400" />
+                <span>Instagram</span>
+              </a>
+              <a
+                href="https://www.linkedin.com/company/startuptech-solutions/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 font-semibold text-xs flex items-center justify-center gap-2"
+              >
+                <Linkedin className="w-4 h-4 text-sky-400" />
+                <span>LinkedIn</span>
+              </a>
             </div>
           </div>
         </div>

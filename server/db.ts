@@ -3,12 +3,32 @@ import path from 'path';
 import fs from 'fs';
 import bcrypt from 'bcryptjs';
 
-const dataDir = path.resolve(process.cwd(), 'data');
+const isServerless = Boolean(
+  process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.LAMBDA_TASK_ROOT ||
+    process.env.NETLIFY ||
+    process.env.VERCEL
+);
+
+const bundledDataDir = path.resolve(process.cwd(), 'data');
+const dataDir = isServerless ? path.join('/tmp', 'startuptech-data') : bundledDataDir;
+
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
 const dbPath = path.join(dataDir, 'startuptech.sqlite');
+if (isServerless && !fs.existsSync(dbPath)) {
+  const bundledDbPath = path.join(bundledDataDir, 'startuptech.sqlite');
+  if (fs.existsSync(bundledDbPath)) {
+    try {
+      fs.copyFileSync(bundledDbPath, dbPath);
+    } catch {
+      // Fallback to fresh SQLite database initialization in /tmp
+    }
+  }
+}
+
 export const db = new Database(dbPath);
 
 // Enable WAL mode for high concurrency
@@ -117,10 +137,23 @@ export function initDatabase() {
       linkedin_url TEXT,
       portfolio_url TEXT,
       resume_note TEXT,
+      resume_file_name TEXT,
+      resume_file_data TEXT,
+      resume_file_size TEXT,
       status TEXT DEFAULT 'pending',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `);
+
+  try {
+    db.exec(`ALTER TABLE job_applications ADD COLUMN resume_file_name TEXT;`);
+  } catch (e) {}
+  try {
+    db.exec(`ALTER TABLE job_applications ADD COLUMN resume_file_data TEXT;`);
+  } catch (e) {}
+  try {
+    db.exec(`ALTER TABLE job_applications ADD COLUMN resume_file_size TEXT;`);
+  } catch (e) {}
 
   // 7. Enquiries (Contact, Service & Project)
   db.exec(`
@@ -149,6 +182,44 @@ export function initDatabase() {
     );
   `);
 
+  // 9. Client Reviews & Testimonials
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      rating INTEGER DEFAULT 5,
+      is_approved INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // 10. Site Settings (e.g. Google Review URL)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS site_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // 11. Email Outbox & Delivery Logs
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS email_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipient TEXT NOT NULL,
+      from_email TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      type TEXT NOT NULL,
+      body_text TEXT,
+      body_html TEXT,
+      status TEXT DEFAULT 'sent',
+      error_message TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
   seedDefaultData();
 }
 
@@ -164,15 +235,30 @@ function seedDefaultData() {
     `).run('admin@startuptechsolutions.in', hash, 'admin', 'Startup Tech Admin');
   }
 
-  // Seed Services
-  const servicesCount = db.prepare('SELECT count(*) as count FROM services').get() as { count: number };
-  if (servicesCount.count === 0) {
-    const insertService = db.prepare(`
-      INSERT INTO services (slug, title, tagline, description, detailed_content, icon_name, image_url, features_json, deliverables_json, display_order)
-      VALUES (@slug, @title, @tagline, @description, @detailed_content, @icon_name, @image_url, @features_json, @deliverables_json, @display_order)
-    `);
+  // Seed or update Google Review URL to the user requested URL
+  db.prepare(`
+    INSERT INTO site_settings (key, value, updated_at)
+    VALUES ('google_review_url', 'https://share.google/CVuKDIQy2w9mLWps3', CURRENT_TIMESTAMP)
+    ON CONFLICT(key) DO UPDATE SET value = 'https://share.google/CVuKDIQy2w9mLWps3', updated_at = CURRENT_TIMESTAMP
+  `).run();
 
-    const seedServices = [
+  // Seed Services (Use ON CONFLICT DO UPDATE so existing databases automatically update)
+  const insertService = db.prepare(`
+    INSERT INTO services (slug, title, tagline, description, detailed_content, icon_name, image_url, features_json, deliverables_json, display_order)
+    VALUES (@slug, @title, @tagline, @description, @detailed_content, @icon_name, @image_url, @features_json, @deliverables_json, @display_order)
+    ON CONFLICT(slug) DO UPDATE SET
+      title = excluded.title,
+      tagline = excluded.tagline,
+      description = excluded.description,
+      detailed_content = excluded.detailed_content,
+      icon_name = excluded.icon_name,
+      image_url = excluded.image_url,
+      features_json = excluded.features_json,
+      deliverables_json = excluded.deliverables_json,
+      display_order = excluded.display_order
+  `);
+
+  const seedServices = [
       {
         slug: 'web-development',
         title: 'Full-Stack Web Development',
@@ -297,7 +383,7 @@ function seedDefaultData() {
         description: 'Seamless corporate formation for founders expanding internationally. US LLC registration, Registered Agent service, EIN acquisition, bank account assistance, and GST compliance.',
         detailed_content: 'Expanding internationally or formalizing your venture shouldn\'t be hindered by administrative roadblocks. Startup Tech Solutions provides end-to-end company formation services. We manage Delaware/Wyoming US LLC incorporation, Registered Agent setup, IRS EIN procurement, US business banking guidance, and domestic Indian GST/MSME compliance.',
         icon_name: 'Building2',
-        image_url: '/sts-logo-original.png',
+        image_url: '/service-llc-formation.jpg',
         features_json: JSON.stringify([
           'US LLC filing in Wyoming, Delaware, or tailored states',
           'IRS EIN (Employer Identification Number) acquisition for non-residents',
@@ -312,11 +398,231 @@ function seedDefaultData() {
           'Complete compliance calendar with annual report reminders'
         ]),
         display_order: 6
+      },
+      {
+        slug: 'client-advertising-promotion',
+        title: 'Client Advertising & Targeted Promotion',
+        tagline: 'Real-Client Ad Showcases, Multi-Channel Brand Campaigns & Lead Generation',
+        description: 'We gather your specific advertisement requirements directly from you as a real client, craft high-converting creative assets, and actively launch and showcase your promotions across Google Ads, Meta (Instagram/Facebook), YouTube, and our business network.',
+        detailed_content: 'Accelerate your enterprise visibility with real, high-impact advertising tailored for client acquisition. At Startup Tech Solutions, we work closely with you to understand your target audience and value proposition. We craft custom ad creatives, high-converting copy, and launch targeted promotional campaigns across Google Ads, Instagram, Facebook, and our network showcase to drive measurable inbound leads and verified customer reach.',
+        icon_name: 'Sparkles',
+        image_url: '/service-digital-ads.jpg',
+        features_json: JSON.stringify([
+          'Real-Client advertisement intake, strategy blueprint, and target audience persona setup',
+          'Multi-channel promotional distribution across Google Search, Display, Meta Ads & YouTube',
+          'Sponsored client advertisement showcase placement across our high-traffic business network',
+          'High-converting ad banner design, video reel creatives, and compelling marketing copy',
+          'Hyper-targeted geo-location reach (Local Kadapa/AP, India-wide, or Global US/UK/UAE markets)',
+          'Transparent conversion tracking, lead attribution, and weekly ROI analytics'
+        ]),
+        deliverables_json: JSON.stringify([
+          'Complete creative ad asset pack in 1:1, 9:16 vertical reels, and 16:9 banner formats',
+          'Configured and live advertising campaigns on Google Ads and Meta Ads Manager',
+          'Dedicated client promotional showcase feature on Startup Tech Solutions platforms',
+          'Weekly performance dashboard with impressions, clicks, cost-per-lead, and inquiries'
+        ]),
+        display_order: 7
+      },
+      {
+        slug: 'feedback-rating-review-management',
+        title: 'Customer Feedback, Rating & Review Management',
+        tagline: 'Accelerate 5-Star Google Reviews, Automate Feedback & Elevate Brand Trust',
+        description: 'End-to-end online reputation and customer review management. We collect genuine client feedback, accelerate your Google Business Profile (GMB) 5-star ratings, handle review responses, and build rock-solid social proof.',
+        detailed_content: 'In modern business, your online rating is your single most valuable conversion driver. Startup Tech Solutions provides comprehensive feedback, rating, and review management solutions. We deploy automated post-service review collection via WhatsApp and SMS, optimize and grow your 5-star Google Business ratings, intercept constructive feedback privately, and broadcast verified testimonials across your digital properties.',
+        icon_name: 'Star',
+        image_url: '/service-review-mgmt.jpg',
+        features_json: JSON.stringify([
+          'Automated customer review request workflows via WhatsApp, SMS, and direct email triggers',
+          'Google Business Profile (GMB) 5-star rating growth and local Map Pack SEO acceleration',
+          'Real-time customer satisfaction feedback forms and sentiment analysis reporting',
+          'Private negative feedback interception and fast dispute resolution workflow',
+          'Professional, brand-aligned public responses for all customer reviews and ratings',
+          'Embeddable 5-star customer review widgets for website landing pages'
+        ]),
+        deliverables_json: JSON.stringify([
+          'Automated customer review solicitation system with branded QR codes and direct links',
+          'Online reputation monitoring dashboard with multi-platform review tracking',
+          'GMB 5-star review acceleration guide and staff review collection protocols',
+          'Custom live 5-star review showcase widget integrated onto your website'
+        ]),
+        display_order: 8
+      },
+      {
+        slug: 'google-business-growth',
+        title: 'Google Business Profile & Local Search Optimization',
+        tagline: 'Get More Customers from Google! Maps Visibility, Ranking & Local SEO',
+        description: 'Take your business forward on Google! Complete Google Business Profile setup, local SEO map 3-pack visibility, keyword strategy, and 5-star review growth.',
+        detailed_content: 'Accelerate your local customer reach with our Google Business Profile & Local SEO Optimization service. We set up, verify, and optimize your Google listing to dominate Google Maps 3-Pack search rankings, attract local customers, build trust with 5-star review workflows, and generate inbound call inquiries. Choose from our packages: Basic Profile Setup, Growth Local Visibility, or Premium Ranking & Growth with monthly performance reporting and ongoing support.',
+        icon_name: 'MapPin',
+        image_url: '/service-google-business.jpg',
+        features_json: JSON.stringify([
+          'BASIC Profile Setup Package: Profile Setup, Business Details & Category Selection, Location/Contact Config, Basic Photos, Description & Map Listing Assistance',
+          'GROWTH Local Visibility Package: Profile Optimization, Photos & Videos Upload (Up to 15), 4 Monthly Posts, Review Management Guidance, Local Keyword Optimization & Competitor Analysis',
+          'PREMIUM Ranking & Growth Package: Advanced Local SEO Optimization, Keyword Research & Strategy, 8 Monthly Posts, Review Support, Competitor & Market Analysis & Insights Reports',
+          'Google Maps 3-Pack Local Visibility & Search Ranking Optimization',
+          'Inbound Call & WhatsApp Inquiry Generation (Call / WhatsApp: +91 8688450435)',
+          '5-Star Google Rating Acceleration & Customer Trust Building'
+        ]),
+        deliverables_json: JSON.stringify([
+          'Verified Google Business Profile listing with optimized category & keywords',
+          'High-converting business photo/video media gallery setup',
+          'Monthly Google Posts content calendar & promotional posts',
+          'Competitor keyword ranking analysis and monthly performance report',
+          'Dedicated local SEO consultation and phone support'
+        ]),
+        display_order: 9
+      },
+      {
+        slug: 'video-editing-real-human',
+        title: 'Video Editing with Real Human',
+        tagline: 'Professional Real Human Video Editing, Reels & Cinematic Cuts',
+        description: 'High-retention video editing using real human footage, dynamic pacing, custom sound design, animated subtitles, color grading, and multi-format vertical/widescreen exports.',
+        detailed_content: 'Elevate your brand content with authentic real human video editing. Our video editors refine raw real human footage into high-converting Instagram Reels, YouTube Shorts, podcast highlights, and promotional brand videos complete with studio audio mastering and graphic callouts.',
+        icon_name: 'Video',
+        image_url: '/service-video-ugc.jpg',
+        features_json: JSON.stringify([
+          'Real Human Video Editing: Dynamic pacing, cuts, transitions & animated captions',
+          'Instagram Reels, YouTube Shorts & TikTok vertical 9:16 high-retention formats',
+          'Studio audio mastering, background noise cleanup & sound effect accents',
+          'Cinematic color grading & professional multi-camera sync',
+          'Custom brand intro/outro motion graphics & overlay badges'
+        ]),
+        deliverables_json: JSON.stringify([
+          'Exported 1080p/4K master video files in 9:16, 16:9 & 1:1 ratios',
+          'Clean audio tracks & subtitle caption files (.srt)',
+          'Commercial usage license for social media & digital marketing'
+        ]),
+        display_order: 10
+      },
+      {
+        slug: 'ugc-presentation-ads-ai',
+        title: 'UGC and Presentation Ads with AI',
+        tagline: 'AI-Powered Creator UGC & Synthetic Presentation Video Ads',
+        description: 'High-converting AI-powered user-generated content (UGC), avatar-driven product presentations, synthetic voiceovers, and rapid split-test video ad variants.',
+        detailed_content: 'Scale your direct-response advertising with AI-driven UGC and presentation video ads. We combine natural AI presenter avatars, realistic voice synthesis, and direct-response script hooks to produce high-performing social video ads for Facebook, Instagram, TikTok, and YouTube.',
+        icon_name: 'Sparkles',
+        image_url: '/service-digital-ads.jpg',
+        features_json: JSON.stringify([
+          'AI-Powered UGC Creation: Persona-matched AI avatar selection & realistic synthetic voices',
+          'Direct-response ad hook writing & automated multi-variant script execution',
+          'Interactive product presentation slides & 3D device screen overlays',
+          'Multi-format optimization for Meta Ads, YouTube Shorts & TikTok ad campaigns',
+          'Rapid A/B testing ad cutdowns for maximum Return on Ad Spend (ROAS)'
+        ]),
+        deliverables_json: JSON.stringify([
+          'High-definition AI video ad variants for rapid testing',
+          'Direct-response ad copy & script hook variations',
+          'Commercial licensing for digital advertising campaigns'
+        ]),
+        display_order: 11
+      },
+      {
+        slug: 'human-presentation-video-ads',
+        title: 'Human Presentation Video Ads',
+        tagline: 'Professional On-Camera Spokesperson & Human Video Commercials',
+        description: 'High-trust human presentation video ads featuring live on-camera spokespersons, studio lighting, multi-camera angles, teleprompter recording, and custom brand scripts.',
+        detailed_content: 'Build instant brand authority with dedicated human presentation video ads. Our on-camera brand presenters record tailored video commercials and product walkthroughs that establish trust and drive immediate customer inquiries.',
+        icon_name: 'Film',
+        image_url: '/portfolio-enterprise-web.png',
+        features_json: JSON.stringify([
+          'Live On-Camera Spokesperson: Professional human presenters & brand advocates',
+          'Studio lighting, multi-angle camera recording & teleprompter script delivery',
+          'Tailored corporate, e-commerce & SaaS product presentation scripts',
+          'High-converting call-to-action overlays & lower-third graphics',
+          'Vertical 9:16 reels & widescreen 16:9 commercial ad packages'
+        ]),
+        deliverables_json: JSON.stringify([
+          'Studio-recorded human presenter commercial video ad pack',
+          'High-definition master video files for web & ad channels',
+          'Commercial copyright license'
+        ]),
+        display_order: 12
+      },
+      {
+        slug: 'graphic-design-branding',
+        title: 'Graphic Design, Logo & Brand Collaterals',
+        tagline: 'Logo Design, Business Cards, Brochures, Social Posts & Flyers',
+        description: 'Full-suite graphics designing covering custom vector logos, executive business cards, print/digital brochures, social media post graphics, and flyer/poster designs.',
+        detailed_content: 'Stand out from competitors with cohesive, high-impact graphic design. Our design team creates custom logos, luxury business cards, multi-page print & digital brochures, engaging social media post carousels, and eye-catching marketing flyers and posters for events and promotions.',
+        icon_name: 'Palette',
+        image_url: '/service-graphic-design.jpg',
+        features_json: JSON.stringify([
+          'Graphics Designing: Full suite of visual branding and promotional collateral',
+          'Logo Design: 3 primary vector logo concept variations & brand identity style guide',
+          'Business Card Design: Luxury double-sided print-ready business cards',
+          'Brochure Design: Bifold, trifold & multi-page product & company brochures',
+          'Social Media Post Design: Instagram carousels, Facebook & LinkedIn graphics',
+          'Flyer & Poster Design: High-impact marketing flyers and event poster designs'
+        ]),
+        deliverables_json: JSON.stringify([
+          'Print-ready CMYK PDF and vector SVG/PNG/EPS source files',
+          'Editable Canva and Figma source templates',
+          'Complete typography, color palette, and brand usage documentation'
+        ]),
+        display_order: 13
       }
     ];
 
+    // Delete legacy merged video service if present
+    db.prepare(`DELETE FROM services WHERE slug = 'video-editing-ugc-ads'`).run();
+
     seedServices.forEach(s => insertService.run(s));
-  }
+
+    // Seed Reviews if table is empty
+    const reviewsCount = db.prepare('SELECT count(*) as count FROM reviews').get() as { count: number };
+    if (reviewsCount.count === 0) {
+      const insertReview = db.prepare(`
+        INSERT INTO reviews (name, role, content, rating, is_approved)
+        VALUES (@name, @role, @content, @rating, @is_approved)
+      `);
+
+      const seedReviews = [
+        {
+          name: 'Rajesh Kumar',
+          role: 'CEO, TechVista Inc.',
+          content: 'Startup Tech Solutions transformed our entire digital infrastructure. Their ERP system reduced our operational costs by 40% and the team\'s dedication was truly exceptional.',
+          rating: 5,
+          is_approved: 1
+        },
+        {
+          name: 'Sarah Mitchell',
+          role: 'Founder, Elevate Learning',
+          content: 'The school management platform they built for us is phenomenal. It handles 5,000+ students seamlessly and the parent portal has received incredible feedback.',
+          rating: 5,
+          is_approved: 1
+        },
+        {
+          name: 'David Chen',
+          role: 'CTO, Nexus Global',
+          content: 'Their AI integration expertise is world-class. The chatbot and recommendation system they developed increased our customer engagement by 65%.',
+          rating: 5,
+          is_approved: 1
+        },
+        {
+          name: 'Priya Sharma',
+          role: 'Director, Bright Horizons NGO',
+          content: 'Working with Startup Tech Solutions was a game-changer for our organization. They delivered a stunning website and donor management system within our budget.',
+          rating: 5,
+          is_approved: 1
+        },
+        {
+          name: 'Michael Torres',
+          role: 'VP Engineering, CloudScale',
+          content: 'The mobile app they developed for us has a 4.8-star rating on both app stores. Their attention to UX detail and performance optimization is unmatched.',
+          rating: 5,
+          is_approved: 1
+        },
+        {
+          name: 'Anita Desai',
+          role: 'COO, Urban Foods',
+          content: 'From concept to launch, the team delivered our e-commerce platform in record time. Sales increased 200% in the first quarter after deployment.',
+          rating: 5,
+          is_approved: 1
+        }
+      ];
+
+      seedReviews.forEach(r => insertReview.run(r));
+    }
 
   // Seed Projects
   const projectsCount = db.prepare('SELECT count(*) as count FROM projects').get() as { count: number };
@@ -520,86 +826,136 @@ Startup Tech Solutions designs custom AI pipelines that integrate with existing 
     seedBlogs.forEach(b => insertBlog.run(b));
   }
 
-  // Seed Jobs
-  const jobsCount = db.prepare('SELECT count(*) as count FROM jobs').get() as { count: number };
-  if (jobsCount.count === 0) {
-    const insertJob = db.prepare(`
-      INSERT INTO jobs (slug, title, department, location, job_type, experience_level, salary_range, description, requirements_json, responsibilities_json, is_active)
-      VALUES (@slug, @title, @department, @location, @job_type, @experience_level, @salary_range, @description, @requirements_json, @responsibilities_json, @is_active)
-    `);
+  // Seed/Sync Jobs (Ensuring the 4 specified positions exist and match)
+  const targetJobs = [
+    {
+      slug: 'digital-marketing-growth-specialization',
+      title: 'Digital Marketing and Growth Specialization',
+      department: 'Marketing & Growth Operations',
+      location: 'Hybrid / Proddatur / Remote',
+      job_type: 'Full-time',
+      experience_level: '2 - 5 Years',
+      salary_range: 'Competitive (INR 6 - 10 LPA + Incentives)',
+      description: 'Drive high-conversion digital marketing campaigns, full-funnel customer acquisition, organic search engine optimization (SEO), and Google My Business (GMB) reputation scaling for enterprise and startup clients.',
+      requirements_json: JSON.stringify([
+        'Proven expertise in Google Ads, Meta Ads Manager, and performance marketing funnels',
+        'Demonstrated success with SEO optimization, content strategies, and local business ranking',
+        'Proficiency with Google Analytics 4, Tag Manager, Search Console, and conversion attribution',
+        'Data-driven mindset with sharp copywriting and campaign experimentation skills'
+      ]),
+      responsibilities_json: JSON.stringify([
+        'Plan, launch, and optimize high-converting multi-channel ad campaigns',
+        'Scale client brand visibility and organic inbound lead generation',
+        'Continuously conduct A/B testing on landing pages, ad creatives, and conversion funnels',
+        'Provide weekly analytics, ROI tracking, and executive growth summaries'
+      ]),
+      is_active: 1
+    },
+    {
+      slug: 'alm-ml-solution-engineering',
+      title: 'ALM & ML Solution Engineering',
+      department: 'AI, ALM & Machine Learning',
+      location: 'Remote / Hybrid / Proddatur',
+      job_type: 'Full-time',
+      experience_level: '2 - 6 Years',
+      salary_range: 'Competitive (INR 10 - 18 LPA)',
+      description: 'Architect, engineer, and deploy robust Application Lifecycle Management (ALM) pipelines and production-grade Machine Learning & Generative AI solutions for enterprise platforms.',
+      requirements_json: JSON.stringify([
+        'Hands-on experience with modern LLMs, Gemini APIs, PyTorch, and vector databases (pgvector, Chroma)',
+        'Deep understanding of Application Lifecycle Management (ALM), CI/CD automation, and MLOps',
+        'Strong programming capabilities in Python, TypeScript, and backend architectures',
+        'Proven ability to build Retrieval-Augmented Generation (RAG) and autonomous agent workflows'
+      ]),
+      responsibilities_json: JSON.stringify([
+        'Engineer custom AI pipelines and intelligent enterprise automation services',
+        'Establish automated ALM workflows spanning code validation, model training, and continuous deployment',
+        'Optimize model inference speed, memory efficiency, and API response latency',
+        'Collaborate with product designers and full-stack engineers on seamless integration'
+      ]),
+      is_active: 1
+    },
+    {
+      slug: 'senior-full-stack-engineer',
+      title: 'Senior Full Stack Engineer',
+      department: 'Core Engineering',
+      location: 'Hybrid / Proddatur / Remote (India)',
+      job_type: 'Full-time',
+      experience_level: '4 - 7 Years',
+      salary_range: 'Competitive (INR 12 - 20 LPA + Performance Bonus)',
+      description: 'Lead the architecture, technical design, and delivery of mission-critical cloud applications, distributed microservices, and high-performance digital platforms for global enterprises.',
+      requirements_json: JSON.stringify([
+        'Extensive experience with modern full-stack architectures (TypeScript, React, Node.js, Express)',
+        'Strong database engineering skills in PostgreSQL, SQLite, and caching layers (Redis)',
+        'Deep architectural understanding of secure REST/GraphQL APIs, microservices, and Docker/Cloud deployment',
+        'Leadership background in code reviews, technical mentoring, and system design'
+      ]),
+      responsibilities_json: JSON.stringify([
+        'Architect scalable, fault-tolerant enterprise software systems and client portals',
+        'Establish and enforce engineering best practices, security standards, and CI/CD pipelines',
+        'Work closely with company leadership to translate enterprise client goals into technical roadmaps',
+        'Mentor engineering colleagues and drive technical excellence across projects'
+      ]),
+      is_active: 1
+    },
+    {
+      slug: 'react-and-node-js',
+      title: 'React and Node JS',
+      department: 'Web & Platform Engineering',
+      location: 'Proddatur / Remote / Hybrid',
+      job_type: 'Full-time',
+      experience_level: '2 - 5 Years',
+      salary_range: 'Competitive (INR 7 - 14 LPA)',
+      description: 'Build fast, responsive web applications in React and high-throughput, secure backend APIs and microservices in Node.js for client ecosystems.',
+      requirements_json: JSON.stringify([
+        'Strong proficiency in React (hooks, state management, modern styling, performance tuning)',
+        'Proficiency in Node.js, Express, async programming, and RESTful service architecture',
+        'Experience with relational databases (SQL, schema design, queries, migrations)',
+        'Understanding of modern web security, JWT/session auth, and third-party API integrations'
+      ]),
+      responsibilities_json: JSON.stringify([
+        'Develop fluid, high-speed user interfaces and responsive web layouts',
+        'Build and maintain reliable Node.js endpoints, webhooks, and backend services',
+        'Collaborate with UI/UX designers to implement pixel-perfect user flows',
+        'Optimize Core Web Vitals and frontend responsiveness for all devices'
+      ]),
+      is_active: 1
+    }
+  ];
 
-    const seedJobs = [
-      {
-        slug: 'senior-fullstack-engineer',
-        title: 'Senior Full-Stack Engineer (React & Node.js)',
-        department: 'Engineering',
-        location: 'Hybrid / Proddatur / Remote (India)',
-        job_type: 'Full-time',
-        experience_level: '3 - 6 Years',
-        salary_range: 'Competitive (INR 8 - 14 LPA + Incentives)',
-        description: 'Lead the architecture and delivery of modern enterprise web applications, high-performance dashboards, and robust API backends for global clients.',
-        requirements_json: JSON.stringify([
-          'Strong proficiency in TypeScript, React, Next.js, and Node.js / Express',
-          'Demonstrated expertise in relational SQL databases (PostgreSQL / SQLite) and query optimization',
-          'Experience building and documenting clean RESTful and GraphQL APIs',
-          'Familiarity with cloud hosting (Docker, AWS/GCP, Cloudflare, CI/CD)'
-        ]),
-        responsibilities_json: JSON.stringify([
-          'Architect scalable, maintainable web and mobile backends for startup and enterprise clients',
-          'Collaborate directly with founders, product designers, and client stakeholders',
-          'Conduct code reviews, mentor junior engineers, and enforce software quality standards',
-          'Participate in architecture planning and sprint estimation'
-        ]),
-        is_active: 1
-      },
-      {
-        slug: 'ai-ml-solutions-engineer',
-        title: 'AI / ML Solutions Engineer',
-        department: 'AI & Data Intelligence',
-        location: 'Remote / Proddatur',
-        job_type: 'Full-time',
-        experience_level: '2 - 5 Years',
-        salary_range: 'Competitive (INR 9 - 16 LPA)',
-        description: 'Develop custom generative AI pipelines, RAG systems, and intelligent automation workflows integrated with our client platforms.',
-        requirements_json: JSON.stringify([
-          'Hands-on experience with LLM APIs (Gemini, OpenAI, Anthropic) and vector databases (Pinecone, Chroma, pgvector)',
-          'Strong Python and TypeScript programming capabilities',
-          'Understanding of prompt engineering, fine-tuning, embeddings, and agentic workflows',
-          'Passion for turning cutting-edge AI breakthroughs into real business products'
-        ]),
-        responsibilities_json: JSON.stringify([
-          'Build and deploy contextual conversational agents for client web and mobile apps',
-          'Design document ingestion and vector retrieval pipelines',
-          'Evaluate model accuracy, latency, and token consumption',
-          'Collaborate with the web team to integrate AI endpoints smoothly'
-        ]),
-        is_active: 1
-      },
-      {
-        slug: 'digital-marketing-growth-specialist',
-        title: 'Digital Marketing & Growth Specialist',
-        department: 'Marketing & Operations',
-        location: 'Proddatur / Hybrid',
-        job_type: 'Full-time',
-        experience_level: '2 - 4 Years',
-        salary_range: 'Competitive (INR 5 - 8 LPA)',
-        description: 'Drive high-conversion performance marketing campaigns, SEO strategy, Google My Business (GMB) rank scaling, and Meta Ads for our clients.',
-        requirements_json: JSON.stringify([
-          'Proven track record in managing Google Ads, Meta Ads Manager, and local SEO campaigns',
-          'Deep understanding of Google My Business optimization and local ranking factors',
-          'Proficiency with Google Analytics 4, Tag Manager, and Search Console',
-          'Creative copywriting and campaign funnel design skills'
-        ]),
-        responsibilities_json: JSON.stringify([
-          'Plan and execute ROI-driven paid advertising campaigns for enterprise clients',
-          'Optimize client Google My Business profiles to dominate local search rankings',
-          'Monitor conversion rates and perform A/B testing on landing pages',
-          'Produce monthly performance intelligence reports with actionable insights'
-        ]),
-        is_active: 1
-      }
-    ];
-
-    seedJobs.forEach(j => insertJob.run(j));
+  for (const job of targetJobs) {
+    const existing = db.prepare('SELECT id FROM jobs WHERE slug = ?').get(job.slug);
+    if (existing) {
+      db.prepare(`
+        UPDATE jobs SET
+          title = @title,
+          department = @department,
+          location = @location,
+          job_type = @job_type,
+          experience_level = @experience_level,
+          salary_range = @salary_range,
+          description = @description,
+          requirements_json = @requirements_json,
+          responsibilities_json = @responsibilities_json,
+          is_active = @is_active
+        WHERE slug = @slug
+      `).run(job);
+    } else {
+      db.prepare(`
+        INSERT INTO jobs (slug, title, department, location, job_type, experience_level, salary_range, description, requirements_json, responsibilities_json, is_active)
+        VALUES (@slug, @title, @department, @location, @job_type, @experience_level, @salary_range, @description, @requirements_json, @responsibilities_json, @is_active)
+      `).run(job);
+    }
   }
+
+  // Ensure only the 4 target roles are active
+  db.prepare(`
+    UPDATE jobs
+    SET is_active = 0
+    WHERE slug NOT IN (
+      'digital-marketing-growth-specialization',
+      'alm-ml-solution-engineering',
+      'senior-full-stack-engineer',
+      'react-and-node-js'
+    )
+  `).run();
 }
