@@ -6,7 +6,7 @@ Full-stack web application for **Startup Tech Solutions** (`Transforming Ideas I
 
 - **Service Catalog (13 Services):** Full-Stack Web Development, Mobile Apps, ERP Systems, AI Solutions, E-Commerce, US LLC Creation, Client Advertising, Review Management, Google Business Profile & Local SEO, Video Editing with Real Human, UGC and Presentation Ads with AI, Human Presentation Video Ads, and Graphic Design & Brand Collaterals.
 - **Direct WhatsApp Enquiry Routing:** Service, Pricing, Portfolio, About, and Contact enquiries route directly to WhatsApp (`+91 8688450435`).
-- **Careers Portal & Email Applications:** Job listings with resume upload and automated email notifications via Nodemailer (`careers@startuptechsolutions.in`).
+- **Careers Portal & Email Applications:** Job listings with resume upload and automated email notifications via Nodemailer (`Startuptechsolution.in@gmail.com`).
 - **Portfolio, Blog, Testimonials & Admin Dashboard:** Filterable case studies, engineering insights, client reviews with Google Review link integration, and JWT-protected admin management.
 - **Deployment Ready:** Configured for Node.js full-stack hosting (`server.ts`), **Vercel** (`vercel.json` + `api/index.ts`), and **Netlify** (`netlify.toml` + `netlify/functions/api.ts`) with static catalog fallback for static-only hosts.
 

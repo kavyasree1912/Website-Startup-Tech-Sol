@@ -121,7 +121,7 @@ export const CareersPage: React.FC = () => {
   const triggerEmailToCompany = (jobTitle: string, candidateName: string, candidateEmail: string, candidatePhone: string, fileName?: string) => {
     const subject = encodeURIComponent(`Resume & Job Application: ${jobTitle} - ${candidateName || 'Applicant'}`);
     const bodyLines = [
-      `To: Startup Tech Solutions Careers Team <careers@startuptechsolutions.in>`,
+      `To: Startup Tech Solutions Careers Team <Startuptechsolution.in@gmail.com>`,
       ``,
       `Hello Hiring Team,`,
       ``,
@@ -142,7 +142,7 @@ export const CareersPage: React.FC = () => {
       `${candidateName || 'Applicant'}`
     ].filter(Boolean).join('\n');
 
-    const mailto = `mailto:careers@startuptechsolutions.in?subject=${subject}&body=${encodeURIComponent(bodyLines)}`;
+    const mailto = `mailto:Startuptechsolution.in@gmail.com?subject=${subject}&body=${encodeURIComponent(bodyLines)}`;
     window.location.href = mailto;
     setAutoEmailTriggered(true);
   };
@@ -172,7 +172,7 @@ export const CareersPage: React.FC = () => {
 
       setApplyStatus({
         success: true,
-        message: res.message || 'Application and resume sent successfully to careers@startuptechsolutions.in!'
+        message: res.message || 'Application and resume sent successfully to Startuptechsolution.in@gmail.com!'
       });
 
       setFormData({
@@ -265,10 +265,10 @@ export const CareersPage: React.FC = () => {
           <p className="text-sm text-slate-400 mt-2">
             Directly apply online or send your resume to our company email at{' '}
             <a
-              href="mailto:careers@startuptechsolutions.in"
+              href="mailto:Startuptechsolution.in@gmail.com"
               className="text-amber-400 hover:text-white underline font-semibold transition-colors"
             >
-              careers@startuptechsolutions.in
+              Startuptechsolution.in@gmail.com
             </a>
           </p>
         </div>
@@ -302,12 +302,12 @@ export const CareersPage: React.FC = () => {
                         <span>Send your resume to company email</span>
                       </div>
                       <a
-                        href={`mailto:careers@startuptechsolutions.in?subject=Application for ${encodeURIComponent(job.title)}`}
+                        href={`mailto:Startuptechsolution.in@gmail.com?subject=Application for ${encodeURIComponent(job.title)}`}
                         onClick={(e) => e.stopPropagation()}
                         className="text-[11px] font-mono text-amber-400 hover:text-white font-medium underline flex items-center gap-1"
                         title="Send resume via email"
                       >
-                        <span>careers@startuptechsolutions.in</span>
+                        <span>Startuptechsolution.in@gmail.com</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
@@ -358,11 +358,11 @@ export const CareersPage: React.FC = () => {
                       <span>Send your resume to company email</span>
                     </div>
                     <a
-                      href={`mailto:careers@startuptechsolutions.in?subject=Resume Application for ${encodeURIComponent(selectedJob.title)}`}
+                      href={`mailto:Startuptechsolution.in@gmail.com?subject=Resume Application for ${encodeURIComponent(selectedJob.title)}`}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 font-semibold text-xs border border-amber-400/40 transition-colors self-start sm:self-auto"
                     >
                       <Mail className="w-3.5 h-3.5" />
-                      <span>careers@startuptechsolutions.in</span>
+                      <span>Startuptechsolution.in@gmail.com</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
@@ -472,12 +472,12 @@ export const CareersPage: React.FC = () => {
                       Send your resume to company email
                     </h4>
                     <p className="text-xs text-amber-300/90 mt-0.5">
-                      Company Email: <a href="mailto:careers@startuptechsolutions.in" className="text-amber-200 font-mono font-bold underline">careers@startuptechsolutions.in</a>
+                      Company Email: <a href="mailto:Startuptechsolution.in@gmail.com" className="text-amber-200 font-mono font-bold underline">Startuptechsolution.in@gmail.com</a>
                     </p>
                   </div>
                 </div>
                 <a
-                  href={`mailto:careers@startuptechsolutions.in?subject=Resume Application for ${encodeURIComponent(applyJob.title)}`}
+                  href={`mailto:Startuptechsolution.in@gmail.com?subject=Resume Application for ${encodeURIComponent(applyJob.title)}`}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-300 font-semibold text-xs transition-colors shrink-0 self-start sm:self-center"
                 >
                   <span>Open Email</span>
@@ -506,7 +506,7 @@ export const CareersPage: React.FC = () => {
                 </p>
                 <div className="p-3 rounded-xl bg-white/5 border border-white/10 max-w-md mx-auto text-xs text-slate-400">
                   A copy of your submission has been forwarded to{' '}
-                  <strong className="text-amber-400">careers@startuptechsolutions.in</strong>.
+                  <strong className="text-amber-400">Startuptechsolution.in@gmail.com</strong>.
                   Our talent acquisition team will reach out via email/phone shortly.
                 </div>
                 <div className="pt-2 flex items-center justify-center gap-3">
@@ -517,7 +517,7 @@ export const CareersPage: React.FC = () => {
                     Done
                   </button>
                   <a
-                    href={`mailto:careers@startuptechsolutions.in?subject=Follow-up: Application for ${encodeURIComponent(applyJob.title)}`}
+                    href={`mailto:Startuptechsolution.in@gmail.com?subject=Follow-up: Application for ${encodeURIComponent(applyJob.title)}`}
                     className="px-4 py-2.5 rounded-lg border border-white/20 text-xs text-slate-300 hover:text-white hover:bg-white/5 flex items-center gap-1.5"
                   >
                     <Mail className="w-3.5 h-3.5 text-amber-400" />
@@ -539,7 +539,7 @@ export const CareersPage: React.FC = () => {
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center justify-between">
                     <span>Drop Your Resume (PDF, DOC, DOCX)</span>
                     <span className="text-[11px] text-amber-400 font-normal">
-                      Automatically sent to careers@startuptechsolutions.in
+                      Automatically sent to Startuptechsolution.in@gmail.com
                     </span>
                   </label>
                   <div
@@ -578,7 +578,7 @@ export const CareersPage: React.FC = () => {
                             </div>
                             <p className="text-[11px] text-emerald-300/90 mt-0.5 flex items-center gap-1">
                               <Check className="w-3 h-3 text-emerald-400" />
-                              <span>Resume attached! Ready to send to careers@startuptechsolutions.in</span>
+                              <span>Resume attached! Ready to send to Startuptechsolution.in@gmail.com</span>
                             </p>
                           </div>
                         </div>

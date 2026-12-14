@@ -268,10 +268,10 @@ apiRouter.post('/careers/:slug/apply', (req: Request, res: Response) => {
     res.status(201).json({
       success: true,
       message: resume_file_name
-        ? `Application and resume (${resume_file_name}) submitted successfully! Our recruiting team at careers@startuptechsolutions.in will review your profile.`
-        : 'Application submitted successfully! Our recruiting team at careers@startuptechsolutions.in will review your qualifications and contact you.',
+        ? `Application and resume (${resume_file_name}) submitted successfully! Our recruiting team at Startuptechsolution.in@gmail.com will review your profile.`
+        : 'Application submitted successfully! Our recruiting team at Startuptechsolution.in@gmail.com will review your qualifications and contact you.',
       application_id: insert.lastInsertRowid,
-      company_email: 'careers@startuptechsolutions.in'
+      company_email: 'Startuptechsolution.in@gmail.com'
     });
   } catch (err: any) {
     res.status(500).json({ error: 'Application submission failed', details: err.message });

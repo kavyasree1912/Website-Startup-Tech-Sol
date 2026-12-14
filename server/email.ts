@@ -4,7 +4,7 @@ import { db } from './db.js';
 export const COMPANY_EMAILS = {
   primary: 'startuptechsolutions.in@gmail.com',
   contact: 'contact@startuptechsolutions.in',
-  careers: 'careers@startuptechsolutions.in'
+  careers: 'Startuptechsolution.in@gmail.com'
 };
 
 // Create Nodemailer Transporter
@@ -376,7 +376,7 @@ export async function sendCareerApplicationNotification(application: {
             We have received your application and resume (${application.resumeFileName || 'profile details'}). Our technical recruiting team is reviewing your profile and will contact you regarding next steps.
           </p>
           <div style="background: #161C2E; padding: 12px 16px; border-radius: 8px; font-size: 13px; color: #E5B54F; margin: 16px 0;">
-            Recruitment Desk: careers@startuptechsolutions.in
+            Recruitment Desk: Startuptechsolution.in@gmail.com
           </div>
           <p style="font-size: 12px; color: #94a3b8;">
             Startup Tech Solutions · Proddatur, Kadapa District, Andhra Pradesh, India
