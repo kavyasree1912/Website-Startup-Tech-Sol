@@ -1,7 +1,9 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import * as archiverPkg from 'archiver';
 import { createServer as createViteServer } from 'vite';
 import { initDatabase } from './server/db.js';
 import { apiRouter } from './server/routes.js';
@@ -37,6 +39,59 @@ async function bootstrap() {
   // Request parsing
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true }));
+
+  // Dynamically generate and stream the latest codebase ZIP on demand (never stale/cached)
+  app.get('/startup-tech-solutions-codebase.zip', (_req, res) => {
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="startup-tech-solutions-codebase.zip"');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
+    const { ZipArchive } = archiverPkg as unknown as {
+      ZipArchive: new (options?: { zlib?: { level?: number } }) => {
+        on: (event: string, listener: (err: Error) => void) => void;
+        pipe: (dest: express.Response) => void;
+        file: (filePath: string, data: { name: string }) => void;
+        finalize: () => Promise<void>;
+      };
+    };
+    const archive = new ZipArchive({ zlib: { level: 6 } });
+    archive.on('error', (err: Error) => {
+      console.error('[ZIP Export Error]', err);
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Failed to generate codebase archive' });
+      }
+    });
+
+    archive.pipe(res);
+
+    const excludedDirs = new Set(['node_modules', '.git', 'dist', '.aistudio', '.vercel', '.netlify']);
+    const walkAndAppend = (dir: string) => {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        const relPath = path.relative(__dirname, fullPath).replace(/\\/g, '/');
+        if (entry.isDirectory()) {
+          if (excludedDirs.has(entry.name) || relPath === 'public/assets/aistudio') continue;
+          walkAndAppend(fullPath);
+        } else if (entry.isFile()) {
+          if (
+            entry.name.endsWith('.zip') ||
+            entry.name === '.env' ||
+            entry.name.endsWith('.sqlite-wal') ||
+            entry.name.endsWith('.sqlite-shm')
+          ) {
+            continue;
+          }
+          archive.file(fullPath, { name: relPath });
+        }
+      }
+    };
+
+    walkAndAppend(__dirname);
+    archive.finalize();
+  });
 
   // Static assets folder for public images (e.g., logo, team photos)
   app.use(express.static(path.resolve(__dirname, 'public')));
